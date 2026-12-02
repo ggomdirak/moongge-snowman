@@ -1,7 +1,8 @@
 #!/bin/bash
 # Make the "build it yourself" source zip.
-#   scripts/source-zip.sh                    from the last commit (HEAD), no friends server
-#   scripts/source-zip.sh --server https://<friends server>   put it in install.sh (FRIENDS_SERVER=)
+#   scripts/source-zip.sh                    from the last commit (HEAD), friends server as in install.sh
+#   scripts/source-zip.sh --server https://<friends server>   another server in install.sh (FRIENDS_SERVER=)
+#   scripts/source-zip.sh --no-server        empty server: the friends menu says "준비 중", no network
 #   scripts/source-zip.sh --worktree         from the files on disk instead of HEAD (to try before
 #                                            committing; NOT for release)
 # Output: dist/MoonggeSnowman-source-v<VERSION>.zip (+ .sha256), one top folder
@@ -13,10 +14,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="$(cat VERSION)"
 SERVER=""
+NOSERVER=0
 FROM=HEAD
 while [ $# -gt 0 ]; do
   case "$1" in
     --server) SERVER="${2:-}"; shift 2 ;;
+    --no-server) NOSERVER=1; shift ;;
     --worktree) FROM=worktree; shift ;;
     *) echo "모르는 옵션: $1" >&2; exit 2 ;;
   esac
@@ -73,11 +76,14 @@ fi
 chmod 755 "$STAGE/install.sh" "$STAGE/scripts/build.sh"
 chmod 644 "$STAGE/README.md" "$STAGE/GUIDE.md" "$STAGE/LICENSE" "$STAGE/VERSION" "$STAGE/Package.swift"
 
-# Friends server: only what was given here goes in (default: empty).
-grep -q '^FRIENDS_SERVER=""$' "$STAGE/install.sh" || { echo 'install.sh 에 FRIENDS_SERVER="" 줄이 없어요.' >&2; exit 1; }
-if [ -n "$SERVER" ]; then
-  sed -i '' "s|^FRIENDS_SERVER=\"\"\$|FRIENDS_SERVER=\"$SERVER\"|" "$STAGE/install.sh"
+# Friends server: install.sh's own (the public one) unless --server / --no-server.
+grep -q '^FRIENDS_SERVER="[^"]*"$' "$STAGE/install.sh" || { echo 'install.sh 에 FRIENDS_SERVER="…" 줄이 없어요.' >&2; exit 1; }
+if [ "$NOSERVER" = 1 ]; then
+  sed -i '' 's|^FRIENDS_SERVER="[^"]*"$|FRIENDS_SERVER=""|' "$STAGE/install.sh"
+elif [ -n "$SERVER" ]; then
+  sed -i '' "s|^FRIENDS_SERVER=\"[^\"]*\"\$|FRIENDS_SERVER=\"$SERVER\"|" "$STAGE/install.sh"
 fi
+SERVER="$(sed -n 's/^FRIENDS_SERVER="\(.*\)"$/\1/p' "$STAGE/install.sh")"
 
 # Nothing private in the text files.
 if grep -rnE '/Users/|/private/tmp|jamjam|claude\.ai|session_|Co-Authored-By|ggomdirak/office' "$STAGE" --include='*.swift' --include='*.sh' --include='*.md' --include='*.txt' ; then
@@ -91,5 +97,5 @@ rm -f "$ZIP" "$ZIP.sha256"
 rm -rf "$WORK"
 echo "== $ZIP"
 unzip -l "$ZIP" | sed -n '4,$p' | awk '{print $4}' | sed '/^$/d'
-echo "friends server: $([ -n "$SERVER" ] && echo '(넣음)' || echo '(비움)')"
+echo "friends server: ${SERVER:-(비움)}"
 cat "$ZIP.sha256"

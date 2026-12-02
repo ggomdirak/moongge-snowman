@@ -140,11 +140,11 @@ final class ScreenStage {
         artLayer.frame = CGRect(x: 0, y: 0, width: CGFloat(w) * a, height: CGFloat(h) * a)
     }
 
-    func update(screen: NSScreen) {
+    func update(screen: NSScreen, rescale: Bool = false) {
         let g = Self.geometry(screen)
-        if screen.frame.size != frame.size, let c = Bitmap.context(width: g.w, height: g.h) { ctx = c }
+        if screen.frame.size != frame.size || rescale, let c = Bitmap.context(width: g.w, height: g.h) { ctx = c }
         frame = screen.frame
-        if screen.backingScaleFactor != backing { backing = screen.backingScaleFactor; bubbles.removeAll() }
+        if screen.backingScaleFactor != backing || rescale { backing = screen.backingScaleFactor; bubbles.removeAll() }
         scene.resize(width: g.w, height: g.h, ground: g.ground, top: g.top, left: g.left, right: g.right)
         window.setFrame(screen.frame, display: false)
         view.frame = NSRect(origin: .zero, size: screen.frame.size)
@@ -335,7 +335,7 @@ final class ScreenStage {
         if let tip = scene.bubbleTip {
             said = (tip, scene.talkText, scene.talkName, Tuning.bubblePoint)
         } else if let tip = scene.countdownTip, let text = scene.countdownText {
-            said = (tip, text, nil, Tuning.countdownBubblePoint)
+            said = (tip, text, nil, scene.countdownBig ? Tuning.bigCountdownBubblePoint : Tuning.countdownBubblePoint)
         }
         if let said {
             let a = Double(Tuning.artPoint), s = Double(said.px)

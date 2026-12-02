@@ -115,6 +115,10 @@ final class SnowScene {
     /// A friend's nickname said before `talkText` (drawn with the system font).
     private(set) var talkName: String?
     var decor = Decor()
+    /// How the day feels now (set by the app every second).
+    var mood: DayMood = .working
+    /// The countdown is in its big form (drawn with bigger bubble pixels).
+    var countdownBig = false
 
     var spawnPerSecond = Tuning.snowLevels[Tuning.defaultSnowLevel].rate
     private(set) var pileCap = Tuning.pileCap
@@ -169,16 +173,31 @@ final class SnowScene {
     /// Screen size or dock changed: keep the bank where it can stay.
     func resize(width w: Int, height h: Int, ground g: Int, top t: Int, left l: Int = 0, right r: Int? = nil) {
         let w = max(40, w)
+        let oldW = width, oldH = height
+        // a new size (screen or 크기 setting): stretch the bank and move
+        // everything to the same place on the screen
+        let kx = Double(w) / Double(oldW), ky = Double(max(40, h)) / Double(oldH)
         var nh = Array(repeating: 0, count: w)
         var nc = Array(repeating: false, count: w * pileCap)
-        for i in 0..<min(w, heights.count) {
-            nh[i] = heights[i]
-            for r in 0..<pileCap { nc[i * pileCap + r] = carved[i * pileCap + r] }
+        for i in 0..<w {
+            let o = min(oldW - 1, Int(Double(i) / kx))
+            nh[i] = heights[o]
+            for r in 0..<pileCap { nc[i * pileCap + r] = carved[o * pileCap + r] }
         }
         heights = nh
         carved = nc
         width = w
         height = max(40, h)
+        if kx != 1 || ky != 1 {
+            mx *= kx; targetX *= kx; my *= ky
+            homeY = homeY.map { $0 * ky }
+            if let s = snowman { snowman?.x = Int((Double(s.x) * kx).rounded()) }
+            for i in pieces.indices { pieces[i].x *= kx; pieces[i].vx = 0; pieces[i].vy = 0 }
+            flakes.removeAll()
+            puffs.removeAll()
+            shots.removeAll()
+            visitors.removeAll()
+        }
         ground = g
         top = t
         setFloor(left: l, right: r)
@@ -191,6 +210,12 @@ final class SnowScene {
             let r = b.r
             dayBall = nil
             setDayBall(radius: r)
+        }
+        for i in pieces.indices where !pieces[i].held {
+            let half = pieces[i].width + 1
+            pieces[i].x = min(max(half, pieces[i].x), Double(w) - half)
+            pieces[i].y = standY(at: pieces[i].x, below: Double(top))
+            pieces[i].flying = false
         }
     }
 
@@ -265,7 +290,7 @@ final class SnowScene {
         case .arriving:
             if moveToward(mx, wanderY, speed: 26, dt: dt) { say(Texts.hello, seconds: helloSeconds) }
         case .wander:
-            if resting { return }
+            if resting || mood == .sleepy { return }
             if rest > 0 {
                 rest -= dt
             } else if moveToward(targetX, wanderY, speed: 5, dt: dt) {
@@ -454,11 +479,14 @@ final class SnowScene {
     }
 
     /// Working late: the snowman yawns and Moongge says "집에 가".
-    func overtime() {
+    /// Working late: the snowman yawns and Moongge says "집에 가", a little
+    /// crosser each half hour (level 1...3).
+    func overtime(level: Int = 1) {
         guard snowman?.done == true else { return }
         snowman?.yawn = 3
         if case .dragged = mode { return }
-        say(Texts.goHome, seconds: 4)
+        let lines = Texts.goHomeLevels
+        say(lines[min(lines.count - 1, max(0, level - 1))], seconds: 4)
     }
 
     // MARK: - Doodles
@@ -686,10 +714,22 @@ final class SnowScene {
         if let s = snowman { drawSnowman(p, s) }
         renderPlay(p)
         var bob = sin(time * 2.2) > 0 ? 1 : 0
+        var shake = 0
+        let free: Bool = { if case .wander = mode { return true }; if case .talking = mode { return true }; return false }()
+        if free {
+            switch mood {
+            case .sleepy: bob = sin(time * 0.9) > 0.3 ? 1 : 0      // slow nodding
+            case .cheer: bob = Int((abs(sin(time * 5)) * 4).rounded())   // hop hop
+            case .angry(let n) where n >= 3: shake = Int(time * 14) % 2 == 0 ? 1 : -1
+            default: break
+            }
+        }
         if resting { bob = 0 }
         if case .dragged = mode { bob = 0 }
-        p.moongge(left: moonggeLeft, bottom: moonggeBottom + bob, shape: shape, flip: flip,
-                  blink: blinking, sleeping: resting, blush: blush > 0)
+        let sleepy = resting || (mood == .sleepy && free)
+        p.moongge(left: moonggeLeft + shake, bottom: moonggeBottom + bob, shape: shape, flip: flip,
+                  blink: blinking, sleeping: sleepy, blush: blush > 0 || isAngry(2))
+        if free && !resting { drawMood(p, left: moonggeLeft + shake, bottom: moonggeBottom + bob) }
         if case .blowing = mode { drawBreath(p) }
     }
 

@@ -37,6 +37,19 @@ enum Texts {
     static let hello = "안녕 같이 있자"
     static let greeting = "오늘도 수고했어"
     static let goHome = "집에 가"
+    /// Overtime gets crosser every half hour (level 1, 2, 3).
+    static let goHomeLevels = ["집에 가", "이제 진짜 집에 가", "집에 가라고!!"]
+    /// Said on a day off (instead of the countdown) and the menu's first line.
+    static let holiday = "오늘은 쉬는 날"
+    static let holidayMenu = "오늘은 쉬는 날이에요"
+    static let workStartMenu = "출근 시각"
+    static let workDaysMenu = "근무 요일"
+    /// Calendar weekday order: 1 = Sunday ... 7 = Saturday. Shown Monday first.
+    static let weekdayNames = [1: "일요일", 2: "월요일", 3: "화요일", 4: "수요일", 5: "목요일", 6: "금요일", 7: "토요일"]
+    static let sizeMenu = "크기"
+    static let countdownBigMenu = "퇴근 카운트다운 크게 보기(1시간 반 전부터 분으로)"
+    /// "퇴근까지 89분" (the big countdown).
+    static func countdownMinutes(_ secondsLeft: Int) -> String { "퇴근까지 \(max(1, (secondsLeft + 59) / 60))분" }
     /// Said after a friend's nickname ("눈송이 퇴근했대"). The nickname is
     /// drawn with the system font, this part with the pixel letters.
     static let friendLeft = "퇴근했대"
@@ -171,9 +184,9 @@ enum Links {
 
 enum Tuning {
     /// Points per art pixel on screen (integer so pixels stay sharp).
-    static let artPoint = 3
+    static var artPoint = 3
     /// Points per pixel of the speech bubble.
-    static let bubblePoint = 2
+    static var bubblePoint = 2
     static let fps: Double = 30
     /// Frame rate when only slow snow is moving.
     static let idleFps: Double = 15
@@ -201,7 +214,30 @@ enum Tuning {
 
     /// Points per pixel of the small countdown bubble (smaller than a line
     /// Moongge says). Whole numbers stay sharp on every screen.
-    static let countdownBubblePoint = 1
+    static var countdownBubblePoint = 1
+    /// Points per pixel of the big countdown bubble.
+    static var bigCountdownBubblePoint = 3
+    /// 작게 · 보통 · 크게: (name, art point, bubble, countdown bubble, big countdown bubble).
+    /// Whole numbers so the pixels stay sharp.
+    static let sizes: [(name: String, art: Int, bubble: Int, countdown: Int, big: Int)] = [
+        ("작게", 2, 2, 1, 2), ("보통", 3, 2, 1, 3), ("크게", 4, 3, 2, 4),
+    ]
+    static let defaultSize = 1
+    static func applySize(_ i: Int) {
+        let s = sizes[min(sizes.count - 1, max(0, i))]
+        artPoint = s.art; bubblePoint = s.bubble; countdownBubblePoint = s.countdown; bigCountdownBubblePoint = s.big
+    }
+    /// Big countdown: from this many seconds before off-work, in minutes and big.
+    static let bigCountdownSeconds = 90 * 60
+    /// Default start of work (minutes after midnight) and the menu's choices.
+    static let defaultWorkStart = 9 * 60
+    static let workStartChoices = Array(stride(from: 7 * 60, through: 11 * 60, by: 30))
+    /// Monday to Friday (Calendar weekday numbers).
+    static let defaultWorkDays: Set<Int> = [2, 3, 4, 5, 6]
+    /// Dozing until this long after the start of work.
+    static let sleepyAfterStart = 10.0 * 60
+    /// V sign and hops for this long after off-work.
+    static let cheerSeconds = 10.0 * 60
     /// From this many seconds before off-work the countdown stays up
     /// (earlier it shows only while the cursor is on Moongge).
     static let countdownPinnedSeconds = 3600

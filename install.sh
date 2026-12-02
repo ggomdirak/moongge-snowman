@@ -6,7 +6,7 @@
 # sudo·관리자 암호를 쓰지 않고, /Applications 는 건드리지 않고, 인터넷을 쓰지 않아요.
 
 # 친구 서버 주소(https://...). 비어 있으면 친구 메뉴는 "준비 중"이고 앱이 네트워크를 쓰지 않아요.
-FRIENDS_SERVER=""
+FRIENDS_SERVER="https://snowman-friends.ggomdirak.workers.dev"
 
 set -euo pipefail
 cd "$(dirname "$0")"

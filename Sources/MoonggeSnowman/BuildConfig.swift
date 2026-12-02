@@ -5,6 +5,6 @@
 //                  touches the network.
 //   dev:           a developer build (http://127.0.0.1 allowed, -dev zip).
 enum BuildConfig {
-    static let friendsServer = ""
+    static let friendsServer = "https://snowman-friends.ggomdirak.workers.dev"
     static let dev = false
 }

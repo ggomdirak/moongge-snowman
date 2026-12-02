@@ -601,6 +601,12 @@ extension SnowScene {
                 default:
                     if p.actionAge >= actionLength(a) { p.action = nil }
                 }
+            } else if mood == .cheer && Double.random(in: 0...1, using: &rng) < dt * 1.5 {
+                // off-work: everyone hops
+                p.action = .hop
+                p.actionAge = 0
+            } else if mood == .sleepy {
+                // dozing: no tricks
             } else if p.age >= p.actionAt {
                 let roll = Int.random(in: 0..<10, using: &rng)
                 p.action = roll < 4 ? .look : roll < 7 ? .wave : roll < 9 ? .hop : .dance
@@ -610,7 +616,7 @@ extension SnowScene {
             pieces[i] = p
         }
         // chats and fights between snowmen standing close
-        if time >= chatAt {
+        if time >= chatAt && mood != .sleepy {
             chatAt = time + Double.random(in: 14...26, using: &rng)
             startChat()
         }
@@ -804,7 +810,7 @@ extension SnowScene {
     func pose(of p: Piece) -> MadePose {
         var m = MadePose()
         m.breath = sin(p.age * 1.7 + Double(p.id)) > 0.55 ? 1 : 0
-        m.blink = p.age >= p.blinkAt && p.age < p.blinkAt + 0.15
+        m.blink = (p.age >= p.blinkAt && p.age < p.blinkAt + 0.15) || mood == .sleepy
         m.facingLeft = p.facingLeft
         m.mouthOpen = p.talk != nil && Int(p.age * 6) % 2 == 0
         switch p.action {

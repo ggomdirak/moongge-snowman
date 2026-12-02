@@ -10,9 +10,12 @@ import Foundation
 enum PlayDev {
     static func run(_ args: [String]) -> Int32? {
         if args.contains("--play-check") { return check() }
+        if args.contains("--play-bench") { return bench() }
+        if args.contains("--day-check") { return dayCheck() }
         if let i = args.firstIndex(of: "--render-shot"), i + 1 < args.count {
             let kind = args[i + 1]
-            guard ["play", "play-break", "play-clear", "play-visit", "howto"].contains(kind) else { return nil }
+            guard ["play", "play-break", "play-clear", "play-visit", "howto", "mood-sleepy", "mood-working", "mood-cheer",
+                   "mood-angry", "holiday", "countdown-big", "size-small", "size-large"].contains(kind) else { return nil }
             guard let j = args.firstIndex(of: "--out"), j + 1 < args.count else { print("usage: --render-shot \(kind) --out <file.png>"); return 2 }
             return shot(kind, to: args[j + 1])
         }
@@ -225,6 +228,83 @@ enum PlayDev {
         return bad == 0 ? 0 : 1
     }
 
+    /// Time per frame (step + draw) on a 1728x1117-point screen (576x372 art px)
+    /// with heavy snow, 8 snowmen and snow on 10 window tops.
+    static func bench() -> Int32 {
+        let s = SnowScene(width: 576, height: 372, ground: 6, top: 362, seed: 3)
+        s.spawnPerSecond = Tuning.snowLevels.last!.rate
+        s.settle(576 * 8)
+        for k in 0..<8 { _ = ball(s, at: 30 + Double(k) * 68, r: 7); if let i = s.pieces.indices.last { s.pieces[i].radii = [7, 5, 4]; s.pieces[i].decor = MadeDecor(hat: .santa, scarf: .stripe, face: .grin, arms: .twig, gloves: .navy, buttons: .pink) } }
+        let tops = TopPiles()
+        let wins = (0..<10).map { WinRect(id: $0 + 1, frame: CGRect(x: 40 + $0 * 150, y: 200 + ($0 % 3) * 200, width: 500, height: 300)) }
+        tops.update(windows: wins, screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117), art: 3, topLimit: 362, floorY: 6, now: 0)
+        s.tops = tops
+        guard let ctx = Bitmap.context(width: 576, height: 372) else { return 1 }
+        run(s, 20)
+        let n = 600
+        let t0 = CFAbsoluteTimeGetCurrent()
+        for _ in 0..<n {
+            s.step(dt: 1 / 30, cursor: nil)
+            ctx.clear(CGRect(x: 0, y: 0, width: 576, height: 372))
+            s.render(Painter(ctx: ctx))
+            _ = ctx.makeImage()
+        }
+        let ms = (CFAbsoluteTimeGetCurrent() - t0) / Double(n) * 1000
+        print(String(format: "%.2f ms per frame (step + draw), %d flakes, %d pieces, 30 fps -> %.1f%% of one core", ms, s.flakes.count, s.pieces.count, ms * 30 / 10))
+        return 0
+    }
+
+    /// The day's rules: mood through a work day, days off, the big countdown, sizes.
+    static func dayCheck() -> Int32 {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        var bad = 0, n = 0
+        func ok(_ c: Bool, _ what: String) { n += 1; if !c { bad += 1; print("BAD \(what)") } else { print("ok   \(what)") } }
+        let cal = Calendar.current
+        // a Wednesday
+        let day = cal.date(from: DateComponents(year: 2026, month: 12, day: 2))!
+        func at(_ h: Int, _ m: Int) -> Date { cal.date(bySettingHour: h, minute: m, second: 0, of: day)! }
+        let start = at(9, 0), off = at(18, 0), every = Tuning.overtimeEvery
+        func mood(_ d: Date, up: Bool = true, work: Bool = true) -> DayMood {
+            DayRules.mood(now: d, workStart: start, offWork: off, offWorkAt: up && d >= off ? off : nil, workDay: work, overtimeEvery: every)
+        }
+        let table: [(Date, DayMood)] = [
+            (at(7, 30), .sleepy), (at(9, 5), .sleepy), (at(9, 11), .working), (at(14, 0), .working), (at(17, 59), .working),
+            (at(18, 0), .cheer), (at(18, 9), .cheer), (at(18, 15), .calm), (at(18, 30), .angry(1)), (at(19, 0), .angry(2)),
+            (at(19, 30), .angry(3)), (at(23, 0), .angry(3)),
+        ]
+        for (d, want) in table {
+            let got = mood(d)
+            ok(got == want, "\(cal.component(.hour, from: d)):\(String(format: "%02d", cal.component(.minute, from: d))) -> \(got)")
+        }
+        ok(mood(at(14, 0), work: false) == .holiday, "a day off: holiday mood all day")
+        ok(mood(at(19, 0), work: false) == .holiday, "a day off: no overtime anger")
+        ok(DayRules.isWorkDay(day, workDays: Tuning.defaultWorkDays), "Wednesday is a work day by default")
+        let sat = cal.date(from: DateComponents(year: 2026, month: 12, day: 5))!
+        ok(!DayRules.isWorkDay(sat, workDays: Tuning.defaultWorkDays), "Saturday is a day off by default")
+        ok(DayRules.isWorkDay(sat, workDays: [7]), "Saturday counts when picked")
+        ok(DayRules.countdownText(left: 89 * 60, big: true) == "퇴근까지 89분", "big countdown: 퇴근까지 89분")
+        ok(DayRules.countdownText(left: 89 * 60, big: false) == "퇴근까지 1시간 29분", "normal countdown: 퇴근까지 1시간 29분")
+        ok(DayRules.countdownText(left: 3 * 3600, big: true) == "퇴근까지 3시간", "big countdown waits until 90 minutes before")
+        ok(DayRules.pinnedFrom(big: true) == 5400 && DayRules.pinnedFrom(big: false) == 3600, "big: stays up from 90 minutes, normal: from 60")
+        // sizes: the same screen gets more or fewer art pixels; bank and things you made move with it
+        let saved = Tuning.artPoint
+        for (i, want) in [(0, 2), (1, 3), (2, 4)] { Tuning.applySize(i); ok(Tuning.artPoint == want, "size \(Tuning.sizes[i].name): \(want) points per pixel") }
+        Tuning.applySize(Tuning.defaultSize)
+        _ = saved
+        let s = scene(300, 180)
+        s.settle(300 * 6)
+        let b = ball(s, at: 240, r: 5)!
+        let fx = s.pieces[s.index(of: b)!].x / 300
+        let total = s.heights.reduce(0, +)
+        s.resize(width: 450, height: 270, ground: 9, top: 260)
+        let nx = s.pieces[s.index(of: b)!].x / 450
+        ok(abs(nx - fx) < 0.02, "smaller pixels: a snowball stays at the same place on screen (\(String(format: "%.2f", fx)) -> \(String(format: "%.2f", nx)))")
+        ok(abs(Double(s.heights.reduce(0, +)) / 1.5 - Double(total)) < Double(total) * 0.1, "and the bank keeps its shape")
+        ok(s.pieces.allSatisfy { abs($0.y - s.standY(at: $0.x, below: Double(s.top))) < 0.01 }, "and things stand on the new floor")
+        print(bad == 0 ? "ok: \(n) checks" : "\(bad) of \(n) problems")
+        return bad == 0 ? 0 : 1
+    }
+
     // MARK: - Shots
 
     static func shot(_ kind: String, to path: String) -> Int32 {
@@ -232,10 +312,49 @@ enum PlayDev {
             guard let img = HowTo.image(scale: 4) else { return 1 }
             return Offscreen.writePNG(img, to: URL(fileURLWithPath: path)) ? 0 : 1
         }
-        let aw = 220, ah = 124, S = 2 * Tuning.artPoint
+        var aw = 220, ah = 124
+        if kind.hasPrefix("size-") {
+            // the same 660x372-point screen at another 크기
+            Tuning.applySize(kind == "size-small" ? 0 : 2)
+            aw = 660 / Tuning.artPoint; ah = 372 / Tuning.artPoint
+        }
+        defer { Tuning.applySize(Tuning.defaultSize) }
+        let S = 2 * Tuning.artPoint
         let s = scene(aw, ah, seed: 9)
         s.settle(aw * 6)
+        var countdownPx: Int?
         switch kind {
+        case "mood-sleepy", "mood-working", "mood-cheer", "mood-angry", "holiday":
+            s.mood = ["mood-sleepy": .sleepy, "mood-working": .working, "mood-cheer": .cheer, "mood-angry": .angry(3), "holiday": .holiday][kind]!
+            placeMoongge(s, 90, 55)
+            if kind == "mood-cheer" || kind == "mood-angry" { s.buildSnowman(radius: 10, greet: false, animate: false) }
+            if kind == "mood-cheer" {
+                let a = ball(s, at: 40, r: 7)!
+                if let i = s.index(of: a) { s.pieces[i].radii = [7, 5]; s.pieces[i].decor = MadeDecor(hat: .ribbon, scarf: .pink, face: .smile, arms: .twig) }
+            }
+            if kind == "mood-angry" { s.overtime(level: 3) }
+            if kind == "holiday" { s.countdownText = Texts.holiday; s.hovering = true; countdownPx = 2 * Tuning.countdownBubblePoint }
+            if kind == "mood-sleepy" { s.resting = false }
+            run(s, 0.4)
+            if kind == "mood-angry" { s.say(Texts.goHomeLevels[2], seconds: 5) }
+        case "countdown-big":
+            placeMoongge(s, 70, 55)
+            s.countdownText = DayRules.countdownText(left: 89 * 60, big: true)
+            s.countdownPinned = true
+            s.countdownBig = true
+            s.mood = .working
+            s.setDayBall(radius: 9)
+            run(s, 0.1)
+            countdownPx = 2 * Tuning.bigCountdownBubblePoint
+        case "size-small", "size-large":
+            placeMoongge(s, Double(aw) * 0.3, Double(ah) * 0.45)
+            let a = ball(s, at: Double(aw) * 0.7, r: 7)!
+            if let i = s.index(of: a) { s.pieces[i].radii = [7, 5, 4]; s.pieces[i].decor = MadeDecor(hat: .beanie, scarf: .sky, face: .smile, arms: .twig, gloves: .pink, buttons: .navy) }
+            s.countdownText = Texts.countdown(3 * 3600 + 18 * 60)
+            s.hovering = true
+            s.mood = .working
+            run(s, 0.1)
+            countdownPx = 2 * Tuning.countdownBubblePoint
         case "play":
             // a 3-ball snowman and a 2-ball one chatting, a ball rolling over the snow
             let a = ball(s, at: 120, r: 9)!
@@ -284,6 +403,7 @@ enum PlayDev {
         out.draw(img, in: CGRect(x: 0, y: 0, width: aw * S, height: ah * S))
         var said: [(tip: (x: Double, y: Double), text: String, name: String?, px: Int)] = s.playBubbles.map { ($0.tip, $0.text, $0.name, 2 * Tuning.countdownBubblePoint * 2) }
         if let tip = s.bubbleTip { said.append((tip, s.talkText, s.talkName, 2 * Tuning.bubblePoint)) }
+        else if let px = countdownPx, let tip = s.countdownTip, let t = s.countdownText { said.append((tip, t, nil, px)) }
         for b in said {
             guard let b0 = Bubble.make(b.text, name: b.name, scale: b.px) else { continue }
             let (rect, tail) = Bubble.frame(tip: b.tip, width: b0.width, height: b0.height, tipX: b0.tipX,

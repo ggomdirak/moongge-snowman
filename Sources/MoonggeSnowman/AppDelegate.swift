@@ -21,6 +21,34 @@ struct Store {
         static let play = "playPieces"
         static let workMode = "workMode"
         static let windowTops = "windowTops"
+        static let workStart = "workStartMinutes"
+        static let workDays = "workDays"
+        static let size = "sizeLevel"
+        static let countdownBig = "countdownBig"
+    }
+
+    /// Start of work, minutes after midnight (dozing before it).
+    var workStartMinutes: Int {
+        get { (d.object(forKey: Key.workStart) as? Int) ?? Tuning.defaultWorkStart }
+        nonmutating set { d.set(newValue, forKey: Key.workStart) }
+    }
+
+    /// Work days as Calendar weekdays (1 = Sunday). Default Monday to Friday.
+    var workDays: Set<Int> {
+        get { (d.array(forKey: Key.workDays) as? [Int]).map { Set($0.filter { (1...7).contains($0) }) } ?? Tuning.defaultWorkDays }
+        nonmutating set { d.set(newValue.sorted(), forKey: Key.workDays) }
+    }
+
+    /// 작게 · 보통 · 크게 (Tuning.sizes).
+    var sizeLevel: Int {
+        get { min(Tuning.sizes.count - 1, max(0, (d.object(forKey: Key.size) as? Int) ?? Tuning.defaultSize)) }
+        nonmutating set { d.set(newValue, forKey: Key.size) }
+    }
+
+    /// Big countdown in minutes from 90 minutes before off-work (off at first).
+    var countdownBig: Bool {
+        get { d.bool(forKey: Key.countdownBig) }
+        nonmutating set { d.set(newValue, forKey: Key.countdownBig) }
     }
 
     /// Snowballs and snowmen you made, per screen (display number -> list).
@@ -131,6 +159,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private let windowTopsItem = NSMenuItem()
     private let loginItem = NSMenuItem()
     private let wallpaperItem = NSMenuItem()
+    private let workStartItem = NSMenuItem()
+    private let workDaysItem = NSMenuItem()
+    private let sizeItem = NSMenuItem()
+    private let countdownBigItem = NSMenuItem()
+    /// First line of the menu: the countdown, or "오늘은 쉬는 날이에요" (nil: hidden).
+    private var countdownLine: String?
     private var hotKey: HotKey?
     private var topsTimer: Timer?
     private var saveSoon: DispatchWorkItem?
@@ -157,6 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var dayBallRadius = 0
     /// Seconds left to off-work (nil after off-work), for the menu's first line.
     private var secondsLeft: Int?
+    private var lastWorkDayCheck = (day: "", work: true)
 
     /// Developer options: pretend off-work comes N seconds after launch,
     /// overtime nags every M seconds, and (`--day-speed K`) the day runs K
@@ -177,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        Tuning.applySize(store.sizeLevel)
         seconds = store.seconds(for: day)
         buildMenu()
         rebuildStages(arrive: true)
@@ -289,10 +325,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         for m in Tuning.offWorkChoices { offSub.addItem(item(clockText(m), #selector(pickOffWork(_:)), tag: m)) }
         offWorkItem.submenu = offSub
         menu.addItem(offWorkItem)
+        let startSub = NSMenu()
+        for m in Tuning.workStartChoices { startSub.addItem(item(clockText(m), #selector(pickWorkStart(_:)), tag: m)) }
+        workStartItem.submenu = startSub
+        menu.addItem(workStartItem)
+        let daysSub = NSMenu()
+        for wd in [2, 3, 4, 5, 6, 7, 1] { daysSub.addItem(item(Texts.weekdayNames[wd] ?? "", #selector(toggleWorkDay(_:)), tag: wd)) }
+        workDaysItem.title = Texts.workDaysMenu
+        workDaysItem.submenu = daysSub
+        menu.addItem(workDaysItem)
+        let sizeSub = NSMenu()
+        for (i, sz) in Tuning.sizes.enumerated() { sizeSub.addItem(item(sz.name, #selector(pickSize(_:)), tag: i)) }
+        sizeItem.submenu = sizeSub
+        menu.addItem(sizeItem)
         countdownSwitch.title = Texts.countdownMenu
         countdownSwitch.target = self
         countdownSwitch.action = #selector(toggleCountdown)
         menu.addItem(countdownSwitch)
+        countdownBigItem.title = Texts.countdownBigMenu
+        countdownBigItem.target = self
+        countdownBigItem.action = #selector(toggleCountdownBig)
+        menu.addItem(countdownBigItem)
         windowTopsItem.title = Texts.windowTops
         windowTopsItem.target = self
         windowTopsItem.action = #selector(toggleWindowTops)
@@ -373,6 +426,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         cardItem.isEnabled = snowmanUp
         captureItem.state = store.hideFromCapture ? .on : .off
+        let ws = store.workStartMinutes
+        workStartItem.title = "\(Texts.workStartMenu): \(clockText(ws))"
+        for it in workStartItem.submenu?.items ?? [] { it.state = it.tag == ws ? .on : .off }
+        let wd = store.workDays
+        for it in workDaysItem.submenu?.items ?? [] { it.state = wd.contains(it.tag) ? .on : .off }
+        let sz = store.sizeLevel
+        sizeItem.title = "\(Texts.sizeMenu): \(Tuning.sizes[sz].name)"
+        for it in sizeItem.submenu?.items ?? [] { it.state = it.tag == sz ? .on : .off }
+        countdownBigItem.state = store.countdownBig ? .on : .off
         workItem.state = store.workMode ? .on : .off
         windowTopsItem.state = store.windowTops ? .on : .off
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -381,8 +443,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             it.state = WinterWallpaper.allCases[it.tag] == cur ? .on : .off
         }
         countdownSwitch.state = store.countdownOn ? .on : .off
-        if let left = secondsLeft {
-            countdownItem.title = Texts.countdown(left)
+        if let line = countdownLine {
+            countdownItem.title = line
             countdownItem.isHidden = false
         } else {
             countdownItem.isHidden = true
@@ -593,6 +655,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return m
     }
 
+    @objc private func pickWorkStart(_ s: NSMenuItem) {
+        store.workStartMinutes = s.tag
+        clockTick(advance: false)
+        refreshMenu()
+    }
+
+    @objc private func toggleWorkDay(_ s: NSMenuItem) {
+        var d = store.workDays
+        if d.contains(s.tag) { d.remove(s.tag) } else { d.insert(s.tag) }
+        store.workDays = d
+        applySnowLevel()
+        clockTick(advance: false)
+        refreshMenu()
+    }
+
+    @objc private func pickSize(_ s: NSMenuItem) {
+        store.sizeLevel = s.tag
+        Tuning.applySize(s.tag)
+        for st in stages {
+            if let screen = NSScreen.screens.first(where: { ScreenStage.displayID(of: $0) == st.displayID }) {
+                st.update(screen: screen, rescale: true)
+            }
+        }
+        if snowmanUp, let m = mainStage, m.scene.snowman != nil {
+            // keep the off-work snowman's size rule: rebuild at this screen's size
+            m.scene.buildSnowman(radius: snowmanRadius(m), greet: false, animate: false)
+        }
+        clockTick(advance: false)
+        refreshMenu()
+    }
+
+    @objc private func toggleCountdownBig() {
+        store.countdownBig.toggle()
+        clockTick(advance: false)
+        refreshMenu()
+    }
+
+    private func workStartTime(on now: Date) -> Date {
+        let m = store.workStartMinutes
+        return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: now) ?? now
+    }
+
+    private var isWorkDay: Bool { DayRules.isWorkDay(Date(), workDays: store.workDays) }
+
     @objc private func toggleCountdown() {
         store.countdownOn.toggle()
         clockTick(advance: false)
@@ -674,7 +780,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     private func applySnowLevel() {
-        let rate = Tuning.snowLevels[store.snowLevel].rate
+        var rate = Tuning.snowLevels[store.snowLevel].rate
+        if !DayRules.isWorkDay(Date(), workDays: store.workDays) { rate = min(rate, Tuning.snowLevels[0].rate) }
         stages.forEach { $0.scene.spawnPerSecond = rate }
     }
 
@@ -769,7 +876,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             if dayStartedAt == nil { dayStartedAt = now }
         }
 
-        if !hidden && !asleep {
+        let workDay = DayRules.isWorkDay(now, workDays: store.workDays)
+        if today != lastWorkDayCheck.day || workDay != lastWorkDayCheck.work {
+            lastWorkDayCheck = (today, workDay)
+            applySnowLevel()
+        }
+        if !workDay && snowmanUp {
+            // a day off: no off-work snowman, no overtime
+            snowmanUp = false
+            offWorkAt = nil
+            nextOvertime = nil
+            stages.forEach { $0.scene.removeSnowman() }
+        }
+        if !hidden && !asleep && workDay {
             let off = offWorkTime(on: now)
             if now >= off && !snowmanUp {
                 snowmanUp = true
@@ -792,12 +911,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             }
             if snowmanUp, let n = nextOvertime, now >= n {
                 nextOvertime = now.addingTimeInterval(overtimeEvery)
-                mainStage?.scene.overtime()
+                let level = offWorkAt.map { Int(now.timeIntervalSince($0) / max(1, overtimeEvery)) } ?? 1
+                mainStage?.scene.overtime(level: max(1, level))
                 stages.forEach { $0.scene.playYawn() }
             }
         }
         updateCountdown(now)
-        friends?.update(state: friendState, snowman: snowmanLevelForFriends)
+        let mood = DayRules.mood(now: now, workStart: workStartTime(on: now), offWork: offWorkTime(on: now),
+                                 offWorkAt: snowmanUp ? offWorkAt : nil, workDay: workDay, overtimeEvery: overtimeEvery)
+        stages.forEach { $0.scene.mood = mood }
+        // a day off: tell friends nothing (no new value is sent)
+        friends?.update(state: workDay ? friendState : nil, snowman: snowmanLevelForFriends)
 
         secondsSinceSave += advance ? 1 : 0
         if secondsSinceSave >= 30 && persists {
@@ -813,14 +937,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func updateCountdown(_ now: Date) {
         let off = offWorkTime(on: now)
         let real = off.timeIntervalSince(now)
-        let left: Int? = snowmanUp || real <= 0 ? nil : Int((real * Double(daySpeed)).rounded(.up))
+        let workDay = DayRules.isWorkDay(now, workDays: store.workDays)
+        let left: Int? = !workDay || snowmanUp || real <= 0 ? nil : Int((real * Double(daySpeed)).rounded(.up))
         secondsLeft = left
-        let text = left.map { Texts.countdown($0) }
-        let pinned = (left ?? Int.max) <= Tuning.countdownPinnedSeconds
+        let bigOn = store.countdownBig
+        var text = left.map { DayRules.countdownText(left: $0, big: bigOn) }
+        let big = bigOn && (left ?? Int.max) <= Tuning.bigCountdownSeconds
+        let pinned = (left ?? Int.max) <= DayRules.pinnedFrom(big: bigOn)
+        if !workDay { text = Texts.holiday }
+        countdownLine = workDay ? text : Texts.holidayMenu
         let main = mainStage
         for s in stages {
-            s.scene.countdownText = store.countdownOn ? text : nil
+            s.scene.countdownText = store.countdownOn || !workDay ? text : nil
             s.scene.countdownPinned = pinned
+            s.scene.countdownBig = big
             if let left, s === main {
                 let r = Tuning.dayBallRadius(secondsOn: seconds, secondsLeft: left, maxRadius: s.scene.maxSnowmanRadius)
                 dayBallRadius = max(dayBallRadius, r)
@@ -830,8 +960,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             }
         }
         if countdownItem.menu != nil {
-            if let text { countdownItem.title = text }
-            countdownItem.isHidden = left == nil
+            if let line = countdownLine { countdownItem.title = line }
+            countdownItem.isHidden = countdownLine == nil
         }
     }
 
