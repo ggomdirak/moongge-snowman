@@ -288,6 +288,23 @@ final class TopPiles {
         return best
     }
 
+    /// A ball rolled along window top `id` over columns lo...hi: take up to
+    /// `per` pixels from each visible cell. Returns how many it took.
+    func take(id: Int, from lo: Int, to hi: Int, per: Int) -> Int {
+        guard lo <= hi, let pi = piles.firstIndex(where: { $0.id == id }) else { return 0 }
+        var took = 0
+        for c in lo...hi {
+            let i = c - piles[pi].c0
+            guard i >= 0, i < piles[pi].n, i < piles[pi].lim.count, piles[pi].lim[i] > 0 else { continue }
+            let h = min(piles[pi].h[i], piles[pi].lim[i])
+            guard h > 0 else { continue }
+            let t = min(h, per)
+            piles[pi].h[i] = h - t
+            took += t
+        }
+        return took
+    }
+
     func drainSpill() -> [CGPoint] {
         defer { spill.removeAll() }
         return spill

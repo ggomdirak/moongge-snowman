@@ -210,7 +210,7 @@ extension SnowScene {
             p.y = stand
             if !p.isSnowman {
                 p.roll -= dx / max(2, p.radii[0])
-                if abs(dx) >= 0.3 { p.radii[0] = eat(from: p.x, to: nx, radius: p.radii[0]) }
+                if abs(dx) >= 0.3 { p.radii[0] = eat(from: p.x, to: nx, at: stand, radius: p.radii[0]) }
             }
         } else {
             p.y = ny
@@ -222,11 +222,19 @@ extension SnowScene {
 
     /// The ball rolled over the bank from `a` to `b`: take the snow under
     /// it and grow (area grows by what it took).
-    private func eat(from a: Double, to b: Double, radius r: Double) -> Double {
+    /// On a window top it takes that window's snow instead.
+    private func eat(from a: Double, to b: Double, at y: Double, radius r: Double) -> Double {
         guard r < Tuning.playBallMax else { return r }
         let lo = max(0, Int(min(a, b) - r * 0.6)), hi = min(width - 1, Int(max(a, b) + r * 0.6))
         guard lo <= hi else { return r }
         var took = 0
+        let floorY = Double(ground + max(0, heights[min(max(0, Int(b)), width - 1)] - 1))
+        if let t = tops, let s = t.surface(below: b, y: y + 0.5), s.y > floorY {
+            took = t.take(id: s.id, from: lo, to: hi, per: abs(b - a) > 2 ? 2 : 1)
+            guard took > 0 else { return r }
+            let area = r * r + Double(took) * Tuning.playGrowth
+            return min(Tuning.playBallMax, area.squareRoot())
+        }
         for c in lo...hi where heights[c] > 0 {
             let t = min(heights[c], abs(b - a) > 2 ? 2 : 1)
             lower(c, to: heights[c] - t)

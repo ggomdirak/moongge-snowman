@@ -99,6 +99,38 @@ enum PlayDev {
         for k in 0...100 { s.moveHeld(id2, toX: 30 + Double(k), y: Double(s.ground)) }
         ok(s.pieces[0].radii[0] == 3, "no snow on the floor: it does not grow")
 
+        // 2b. on a window top: rolling eats that window's snow, and balls join there too
+        do {
+            let w = scene()
+            let t = TopPiles()
+            // 660 x 372 pt screen, 3 pt per art px: window cols 50..170, top at art 60
+            t.update(windows: [WinRect(id: 1, frame: CGRect(x: 150, y: 90, width: 360, height: 90))],
+                     screenFrame: CGRect(x: 0, y: 0, width: 660, height: 372), art: 3, topLimit: 118, floorY: 6, now: 0)
+            w.tops = t
+            for _ in 0..<12 { for x in 55..<165 { _ = t.catchFlake(x: Double(x) + 0.5, prevY: 100, y: 50) } }
+            let snowBefore = t.totalSnow
+            let floorBefore = w.heights.reduce(0, +)
+            let wb = ball(w, at: 20, r: 2)!
+            w.grabPiece(wb)
+            w.moveHeld(wb, toX: 60, y: 90)
+            for k in 0...90 { w.moveHeld(wb, toX: 60 + Double(k), y: 61) }
+            let wr = w.pieces[w.index(of: wb)!].radii[0]
+            ok(wr > 5, "rolling on a window top grows the ball (2 -> \(String(format: "%.1f", wr)))")
+            ok(t.totalSnow < snowBefore, "it takes the window's snow (\(snowBefore) -> \(t.totalSnow))")
+            ok(w.heights.reduce(0, +) == floorBefore, "the floor bank is not touched")
+            w.releasePiece(wb, vx: 0, vy: 0)
+            run(w, 1.5)
+            let rest = w.pieces[w.index(of: wb)!]
+            ok(rest.resting && rest.y > 55, "let go on the window: it stays up there (y \(Int(rest.y)))")
+            let second = ball(w, at: 20, r: 3)!
+            w.grabPiece(second)
+            w.moveHeld(second, toX: rest.x, y: rest.y + rest.height + 8)
+            w.releasePiece(second, vx: 0, vy: 0)
+            run(w, 1.5)
+            ok(w.index(of: second) == nil && (w.pieces[w.index(of: wb)!].radii.count == 2),
+               "a ball dropped on it up there joins into a snowman")
+        }
+
         // 3. stacking: 2 balls, then 3; a 4th does not join
         s = scene()
         let a = ball(s, at: 100, r: 9)!
