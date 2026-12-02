@@ -73,8 +73,18 @@ struct Piece {
 /// A small snowball thrown in a snowball fight.
 struct Shot {
     var x: Double, y: Double, vx: Double, vy: Double
+    /// Piece ids; `to` can also be a `Shot.Target` (negative numbers).
     var from: Int, to: Int
     var age = 0.0
+    /// Moongge says this (after `sayName`) when it is hit.
+    var say: String? = nil
+    var sayName: String? = nil
+    enum Target {
+        static let moongge = -1
+        static let offWorkSnowman = -2
+        /// Thrown off the screen (to a real friend): hits nothing here.
+        static let away = -3
+    }
 }
 
 /// A friend's small snowman that walks in when the friend leaves work,
@@ -86,9 +96,14 @@ struct Visitor {
     var dir: Double
     var stopX: Double
     var age = 0.0
-    /// 0 walking in, 1 waving, 2 walking out
+    /// 0 walking in, 1 waving, 2 walking out, 3 snowball fight (hit by you)
     var phase = 0
     var phaseAge = 0.0
+    /// Snowball fight: your hits so far, its next throw back, what it says.
+    var hits = 0
+    var throwAt: Double?
+    var talk: String?
+    var talkLeft = 0.0
     static let speed = 22.0
     static let waveSeconds = 4.0
     static let radii = [6, 4]
@@ -289,8 +304,36 @@ extension SnowScene {
                 if (v.dir > 0 && v.x >= v.stopX) || (v.dir < 0 && v.x <= v.stopX) { v.x = v.stopX; v.phase = 1; v.phaseAge = 0 }
             case 1:
                 if v.phaseAge >= Visitor.waveSeconds { v.phase = 2; v.phaseAge = 0 }
+            case 3:
+                // fighting: throw back once after each hit; leave after the last
+                // round or when you stop throwing for a while
+                if let t = v.throwAt, v.phaseAge >= t {
+                    v.throwAt = nil
+                    throwFromVisitor(v)
+                    if v.hits >= Tuning.visitorFightRounds { v.talk = Texts.visitorBye; v.talkLeft = 2.2; v.phaseAge = Tuning.visitorFightIdle - 2.2 }
+                }
+                if v.throwAt == nil && v.phaseAge >= Tuning.visitorFightIdle {
+                    if v.talk != Texts.visitorBye { v.talk = Texts.visitorBye; v.talkLeft = 2.2 }
+                    v.phase = 2; v.phaseAge = 0
+                }
             default:
                 v.x -= v.dir * Visitor.speed * dt
+            }
+            if v.talk != nil { v.talkLeft -= dt; if v.talkLeft <= 0 { v.talk = nil } }
+            // a snowball you threw hits it: the fight starts (or goes on)
+            if v.phase != 2, let hit = flyingBallHitting(v) {
+                let b = pieces.remove(at: hit)
+                for _ in 0..<12 where puffs.count < Tuning.maxPuffs {
+                    puffs.append(Puff(x: b.x, y: b.y + b.topRadius, vx: Double.random(in: -30...30, using: &rng),
+                                      vy: Double.random(in: 5...35, using: &rng), life: 0.5))
+                }
+                playEvents.append(.changed)
+                v.phase = 3
+                v.phaseAge = 0
+                v.hits += 1
+                v.talk = Texts.fightHit.randomElement(using: &rng)
+                v.talkLeft = 1.2
+                v.throwAt = Tuning.visitorThrowBack
             }
             if v.phase == 2 && (v.x < -12 || v.x > Double(width) + 12) {
                 visitors.remove(at: i)
@@ -299,6 +342,58 @@ extension SnowScene {
             visitors[i] = v
             i += 1
         }
+    }
+
+    /// A flying snowball (not a snowman) inside a visitor's body, if any.
+    private func flyingBallHitting(_ v: Visitor) -> Int? {
+        let vy = standY(at: min(max(0, v.x), Double(width - 1)), below: Double(top))
+        let cy = vy + Double(Visitor.radii[0])
+        let reach = Double(Visitor.radii[0]) + 4
+        return pieces.firstIndex { p in
+            p.flying && !p.held && !p.blown && !p.isSnowman && !p.gentle &&
+                hypot(p.x - v.x, p.y + p.topRadius - cy) <= reach + p.topRadius
+        }
+    }
+
+    /// The visitor throws a snowball back at Moongge.
+    private func throwFromVisitor(_ v: Visitor) {
+        let fy = standY(at: min(max(0, v.x), Double(width - 1)), below: Double(top)) + Double(Visitor.radii[0] * 2 + 4)
+        shots.append(aimedShot(fromX: v.x, fromY: fy, toX: mx, toY: my + Double(shape.height) / 2,
+                               to: Shot.Target.moongge, say: Texts.fightHit.randomElement(using: &rng)))
+    }
+
+    /// A shot from a point to a point in a soft arc.
+    func aimedShot(fromX: Double, fromY: Double, toX: Double, toY: Double, to: Int, say: String? = nil, name: String? = nil) -> Shot {
+        let t = max(0.6, min(1.4, abs(toX - fromX) / 90))
+        let vx = (toX - fromX) / t
+        let vy = (toY - fromY) / t + 0.5 * Tuning.gravity * 0.5 * t
+        return Shot(x: fromX, y: fromY, vx: vx, vy: vy, from: 0, to: to, say: say, sayName: name)
+    }
+
+    /// A real friend's snowball arrives (Friends): it flies in from the top
+    /// corner to Moongge, or to the off-work snowman when it stands.
+    func incomingSnowball(from name: String) {
+        let fromLeft = mx > Double(width) / 2
+        let sx = fromLeft ? 2.0 : Double(width) - 2
+        let sy = Double(top) - 4
+        if let s = snowman, s.done {
+            let ty = Double(ground + Painter.snowmanHeight(radius: s.rb) - s.rh)
+            shots.append(aimedShot(fromX: sx, fromY: sy, toX: Double(s.x), toY: ty, to: Shot.Target.offWorkSnowman,
+                                   say: Texts.snowballFrom, name: name))
+        } else {
+            shots.append(aimedShot(fromX: sx, fromY: sy, toX: mx, toY: my + Double(shape.height) / 2, to: Shot.Target.moongge,
+                                   say: Texts.snowballFrom, name: name))
+        }
+    }
+
+    /// Moongge throws a snowball off the screen (to a real friend).
+    func throwAway() {
+        let right = mx < Double(width) / 2
+        var s = Shot(x: mx, y: my + Double(shape.height) - 4, vx: right ? 160 : -160, vy: 110, from: 0, to: Shot.Target.away)
+        s.age = 0
+        shots.append(s)
+        blush = max(blush, 0.8)
+        flip = !right
     }
 
     /// Returns false when the piece is gone (broke, blown off the screen).
@@ -676,7 +771,14 @@ extension SnowScene {
             s.x += s.vx * dt
             s.y += s.vy * dt
             var hit = false
-            if let j = index(of: s.to), s.age > 0.2 {
+            if s.to == Shot.Target.moongge, s.age > 0.2, hitMoongge(CGPoint(x: s.x, y: s.y)) {
+                hit = true
+                blush = max(blush, 1.4)
+                if let line = s.say { say(line, name: s.sayName, seconds: s.sayName == nil ? 1.6 : 4) }
+            } else if s.to == Shot.Target.offWorkSnowman, s.age > 0.2, hitSnowman(CGPoint(x: s.x, y: s.y)) {
+                hit = true
+                if let line = s.say, canReact { say(line, name: s.sayName, seconds: 4) }
+            } else if let j = index(of: s.to), s.age > 0.2 {
                 let q = pieces[j]
                 for k in 0..<q.radii.count {
                     let c = q.center(k)
@@ -689,6 +791,8 @@ extension SnowScene {
                 }
             }
             let ground = standY(at: s.x, below: s.y)
+            let gone = s.to == Shot.Target.away && (s.y > Double(height) + 4 || s.x < -4 || s.x > Double(width) + 4)
+            if gone { shots.swapAt(i, shots.count - 1); shots.removeLast(); continue }
             if hit || s.y <= ground || s.x < 0 || s.x >= Double(width) || s.age > 4 {
                 for _ in 0..<6 where puffs.count < Tuning.maxPuffs {
                     puffs.append(Puff(x: s.x, y: s.y, vx: Double.random(in: -25...25, using: &rng),
@@ -850,8 +954,9 @@ extension SnowScene {
         for v in visitors {
             var m = MadePose()
             m.facingLeft = v.phase == 2 ? v.dir > 0 : v.dir < 0
-            let walking = v.phase != 1
-            if !walking { m.wave = (v.phaseAge * 2.5).truncatingRemainder(dividingBy: 1); m.mouthOpen = Int(v.phaseAge * 5) % 2 == 0 }
+            let walking = v.phase == 0 || v.phase == 2
+            if v.phase == 3 { m.facingLeft = mx < v.x; m.mouthOpen = v.talk != nil }
+            if v.phase == 1 { m.wave = (v.phaseAge * 2.5).truncatingRemainder(dividingBy: 1); m.mouthOpen = Int(v.phaseAge * 5) % 2 == 0 }
             let hop = walking ? Int(abs(sin(v.age * 9)) * 2) : 0
             let x = Int(v.x.rounded())
             let y = Int(standY(at: min(max(0, v.x), Double(width - 1)), below: Double(top)).rounded())
@@ -872,10 +977,10 @@ extension SnowScene {
             let h = Double(Painter.madeHeight(radii: pc.r, decor: pc.decor) + hopLift(pc))
             return ((pc.x, pc.y + h + 2), t, nil)
         }
-        for v in visitors where v.phase == 1 {
+        for v in visitors where v.phase == 1 || v.talk != nil {
             let y = standY(at: min(max(0, v.x), Double(width - 1)), below: Double(top))
             let h = Double(Painter.madeHeight(radii: Visitor.radii, decor: MadeDecor(hat: .beanie)))
-            list.append(((v.x, y + h + 2), Texts.visitorHello, v.name))
+            list.append(((v.x, y + h + 2), v.talk ?? Texts.visitorHello, v.name))
         }
         return list
     }

@@ -11,7 +11,7 @@ func value(after flag: String) -> String? {
 // (scripts/build.sh --dev or --devtools). A release build ignores them,
 // except --render-icon, which the build itself uses.
 #if DEVTOOLS
-for dev in [PlayDev.run, WindowTopsDev.run, MadeArtDev.run, WallpaperDev.run] {
+for dev in [PlayDev.run, WindowTopsDev.run, MadeArtDev.run, WallpaperDev.run, SoundDev.run] {
     if let code = dev(args) { exit(code) }
 }
 
@@ -52,7 +52,8 @@ if let server = value(after: "--friends-selftest") {
         await step("status") { try await api.putStatus(.working, snowman: 0); return "working/0" }
         await step("invite") { let i = try await api.createInvite(); return "\(i.code) \(i.minutes)min" }
         await step("accept(bad)") { _ = try await api.accept("MOON-0000-0000-0000"); return "accepted?" }
-        await step("friends") { let f = try await api.friends(); return "\(f.list.count) friends, \(f.cheers) cheers" }
+        await step("friends") { let f = try await api.friends(); return "\(f.list.count) friends, \(f.cheers) cheers, \(f.snowballs.count) snowballs" }
+        await step("snowball(not friend)") { try await api.throwSnowball("nobody"); return "accepted?!" }
         await step("delete me") { try await api.deleteMe(); return "deleted" }
         done.signal()
     }
@@ -86,8 +87,20 @@ if let server = value(after: "--friends-pairtest") {
                 try await b.cheer(fid)
                 do { try await b.cheer(fid); print("2nd cheer accepted?!") } catch { print("B 2nd cheer -> \(error)") }
             }
+            // snowballs: B throws at A once; a second one within a minute is refused
+            if let fid = lb.list.first?.friendId {
+                try await b.throwSnowball(fid)
+                print("B threw a snowball")
+                do { try await b.throwSnowball(fid); print("2nd snowball accepted?!") } catch { print("B 2nd snowball -> \(error)") }
+            }
             let la = try await a.friends()
             print("A sees: " + la.list.map { "\($0.shownName) \($0.state?.rawValue ?? "null")" }.joined(separator: ", ") + ", cheers \(la.cheers)")
+            // (the fake server echoes the throw back to B and adds a stranger; a real one delivers to A)
+            let landed = url == nil ? try await b.friends() : la
+            let shown = Friends.knownSnowballs(landed.snowballs, in: landed.list).map(\.shownName)
+            print("snowballs \(landed.snowballs) -> shown from: \(shown) (unknown ids ignored: \(landed.snowballs.count - shown.count))")
+            let again = url == nil ? try await b.friends() : try await a.friends()
+            print("read again: \(again.snowballs.count) snowballs (emptied once read)")
             if let fid = la.list.first?.friendId { try await a.unfriend(fid) }
             print("after unfriend B sees \(try await b.friends().list.count)")
             try await a.deleteMe()

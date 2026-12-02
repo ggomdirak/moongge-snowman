@@ -24,7 +24,7 @@ enum FriendsConfig {
         if BuildConfig.dev, u.scheme == "http", host == "127.0.0.1" || host == "localhost" { return u }
         return nil
     }
-    static let userAgent = "MoonggeSnowman/1.0"
+    static let userAgent = "MoonggeSnowman/1.1"
     static let pollMinutes: [Double] = [10, 30, 60]
     static let maxFriends = 20
 }
@@ -54,6 +54,8 @@ struct Friend: Equatable {
 enum FriendEvent {
     case friendLeft(String)
     case cheers(Int)
+    /// A friend threw a snowball (name, friendId). Only friends in the list.
+    case snowball(String, String)
     case menuChanged
 }
 
@@ -226,8 +228,10 @@ protocol FriendsAPI: AnyObject {
     func putStatus(_ state: FriendState, snowman: Int) async throws
     func createInvite() async throws -> (code: String, minutes: Int)
     func accept(_ code: String) async throws -> Friend?
-    func friends() async throws -> (list: [Friend], cheers: Int)
+    /// `snowballs`: friendIds of friends who threw one (the server empties it once read).
+    func friends() async throws -> (list: [Friend], cheers: Int, snowballs: [String])
     func cheer(_ friendId: String) async throws
+    func throwSnowball(_ friendId: String) async throws
     func unfriend(_ friendId: String) async throws
 }
 
@@ -331,15 +335,18 @@ final class HTTPFriendsAPI: FriendsAPI {
         return nil
     }
 
-    func friends() async throws -> (list: [Friend], cheers: Int) {
+    func friends() async throws -> (list: [Friend], cheers: Int, snowballs: [String]) {
         // a 200 of the wrong shape is "쉬는 중", never "no friends" (that would
         // empty the list and the saved count)
         let j = try await call("GET", "v1/friends")
         guard let d = j as? [String: Any], let a = d["friends"] as? [Any] else { throw FriendsError.busy }
-        return (a.compactMap(Self.friend), (d["cheers"] as? Int) ?? 0)
+        // snowballs: [{friendId}] (an older server sends none); odd entries are skipped
+        let balls = ((d["snowballs"] as? [Any]) ?? []).prefix(10).compactMap { ($0 as? [String: Any])?["friendId"] as? String }
+        return (a.compactMap(Self.friend), (d["cheers"] as? Int) ?? 0, balls)
     }
 
     func cheer(_ friendId: String) async throws { _ = try await call("POST", "v1/cheers", body: ["friendId": friendId]) }
+    func throwSnowball(_ friendId: String) async throws { _ = try await call("POST", "v1/snowballs", body: ["friendId": friendId]) }
 
     func unfriend(_ friendId: String) async throws {
         let safe = friendId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? friendId
@@ -372,7 +379,20 @@ final class FakeFriendsAPI: FriendsAPI {
         return f
     }
 
-    func friends() async throws -> (list: [Friend], cheers: Int) {
+    /// Fake snowballs: a friend you throw at throws one back at your next
+    /// look, and one look also brings a snowball from someone not in your
+    /// list (the app must ignore it). Same limit as the server: 1 a minute.
+    private var thrown: [String: Date] = [:]
+    private var incoming: [String] = []
+    func throwSnowball(_ friendId: String) async throws {
+        guard list.contains(where: { $0.friendId == friendId }) else { throw FriendsError.rejected("not_friend") }
+        if let at = thrown[friendId], Date().timeIntervalSince(at) < 60 { throw FriendsError.limited }
+        thrown[friendId] = Date()
+        incoming += [friendId, "fake-stranger"]
+    }
+
+    func friends() async throws -> (list: [Friend], cheers: Int, snowballs: [String]) {
+        defer { incoming = [] }
         calls += 1
         // every third look, the first working friend goes home and someone cheers you
         if calls % 3 == 0, let i = list.firstIndex(where: { $0.state == .working }) {
@@ -381,7 +401,7 @@ final class FakeFriendsAPI: FriendsAPI {
             pendingCheers += 1
         }
         defer { pendingCheers = 0 }
-        return (list, pendingCheers)
+        return (list, pendingCheers, incoming)
     }
 
     func cheer(_ friendId: String) async throws {}
@@ -418,6 +438,9 @@ final class Friends: NSObject, NSMenuDelegate {
     private var sending = false
     private var pollTimer: Timer?
     private var cheered: [String: Date] = [:]
+    private var thrown: [String: Date] = [:]
+    /// A day off: no snowballs either way (AppDelegate sets it).
+    var dayOff = false
 
     var available: Bool { api != nil }
     var enabled: Bool { available && d.string(forKey: Key.token) != nil }
@@ -495,10 +518,15 @@ final class Friends: NSObject, NSMenuDelegate {
         }
         Task { @MainActor in
             do {
-                let (fresh, cheers) = try await api.friends()
+                let (fresh, cheers, balls) = try await api.friends()
                 self.succeeded()
                 self.merge(fresh)
                 if cheers > 0 { self.onEvent?(.cheers(cheers)) }
+                if !self.dayOff {
+                    for f in Self.knownSnowballs(balls, in: self.list).prefix(Tuning.snowballsShown) {
+                        self.onEvent?(.snowball(f.shownName, f.friendId))
+                    }
+                }
             } catch { self.handle(error) }
         }
     }
@@ -541,6 +569,7 @@ final class Friends: NSObject, NSMenuDelegate {
         list = []
         loaded = false
         cheered = [:]
+        thrown = [:]
         resting = false
         backoff = 0
         stop()
@@ -595,6 +624,9 @@ final class Friends: NSObject, NSMenuDelegate {
             let cheer = item("뭉게 하트 보내기 (응원)", #selector(sendCheer(_:)), enabled: f.state == .overtime && canCheer(f))
             cheer.representedObject = f.friendId
             sub.addItem(cheer)
+            let ball = item(Texts.throwMenu, #selector(throwFromMenu(_:)), enabled: canThrow(f) && !dayOff)
+            ball.representedObject = f.friendId
+            sub.addItem(ball)
             let cut = item("친구 끊기…", #selector(unfriend(_:)))
             cut.representedObject = f.friendId
             sub.addItem(cut)
@@ -603,6 +635,59 @@ final class Friends: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
         menu.addItem(item("공유 끄기 (내 데이터 지우기)…", #selector(turnOff)))
+    }
+
+    /// Snowballs from friends in the list only; anything else is dropped quietly.
+    static func knownSnowballs(_ ids: [String], in list: [Friend]) -> [Friend] {
+        ids.compactMap { id in list.first { $0.friendId == id } }
+    }
+
+    /// Friends you can throw at right now (not within a minute of the last).
+    var throwable: [Friend] {
+        guard enabled, !deletePending, !dayOff else { return [] }
+        return list.filter(canThrow)
+    }
+
+    func canThrow(_ f: Friend) -> Bool {
+        guard let at = thrown[f.friendId] else { return true }
+        return Date().timeIntervalSince(at) >= Tuning.snowballGap
+    }
+
+    func friend(id: String) -> Friend? { list.first { $0.friendId == id } }
+
+    /// Throw a snowball to a friend. `done` gets nil when it went, or a line
+    /// for Moongge to say (too soon, resting). Never repeats on its own.
+    func throwSnowball(to id: String, done: @escaping (String?) -> Void) {
+        guard let api, enabled, !dayOff, let f = friend(id: id) else { return }
+        guard canThrow(f) else { done(Texts.snowballWait); return }
+        thrown[id] = Date()          // the button rests for a minute right away
+        refreshMenu()
+        Task { @MainActor in
+            do {
+                try await api.throwSnowball(id)
+                self.succeeded()
+                done(nil)
+            } catch FriendsError.limited {
+                done(Texts.snowballWait)
+            } catch FriendsError.rejected("not_friend") {
+                self.message("잠깐만요", FriendsError.explain("not_friend"))
+                self.pollIfDue(force: true)
+            } catch FriendsError.unauthorized {
+                self.handle(FriendsError.unauthorized)
+            } catch {
+                self.handle(error)
+                done(Texts.snowballResting)
+            }
+            self.refreshMenu()
+        }
+    }
+
+    /// Set by the app: what happens when a friend's "눈덩이 던지기" is picked.
+    var onThrow: ((String) -> Void)?
+
+    @objc private func throwFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        onThrow?(id)
     }
 
     private func canCheer(_ f: Friend) -> Bool {

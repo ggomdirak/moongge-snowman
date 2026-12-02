@@ -12,10 +12,12 @@ enum PlayDev {
         if args.contains("--play-check") { return check() }
         if args.contains("--play-bench") { return bench() }
         if args.contains("--day-check") { return dayCheck() }
+        if args.contains("--font-check") { return TouchDev.fontCheck() }
         if let i = args.firstIndex(of: "--render-shot"), i + 1 < args.count {
             let kind = args[i + 1]
             guard ["play", "play-break", "play-clear", "play-visit", "howto", "mood-sleepy", "mood-working", "mood-cheer",
-                   "mood-angry", "holiday", "countdown-big", "size-small", "size-large"].contains(kind) else { return nil }
+                   "mood-angry", "holiday", "countdown-big", "size-small", "size-large",
+                   "moongge-menu", "pet", "tickle", "quote", "bubble-small", "bubble-normal", "bubble-large", "friend-snowball", "visit-fight"].contains(kind) else { return nil }
             guard let j = args.firstIndex(of: "--out"), j + 1 < args.count else { print("usage: --render-shot \(kind) --out <file.png>"); return 2 }
             return shot(kind, to: args[j + 1])
         }
@@ -224,6 +226,12 @@ enum PlayDev {
         for _ in 0..<(30 * 20) { s.step(dt: 1 / 30, cursor: nil); if s.playBubbles.contains(where: { $0.name == "눈송이" }) { waved2 = true } }
         ok(waved2 && s.visitors.isEmpty, "a friend's snowman walks in, waves with the nickname, and leaves")
 
+        // 14. v1.2: touching Moongge, today's lines, 바로 세우기, Moongge's menu
+        TouchDev.check(ok)
+        TouchDev.menuCheck(ok)
+        // 15. snowball fights with friends (visiting snowman, real friends' snowballs)
+        TouchDev.friendsCheck(ok)
+
         print(bad == 0 ? "ok: \(n) checks" : "\(bad) of \(n) problems")
         return bad == 0 ? 0 : 1
     }
@@ -301,6 +309,34 @@ enum PlayDev {
         ok(abs(nx - fx) < 0.02, "smaller pixels: a snowball stays at the same place on screen (\(String(format: "%.2f", fx)) -> \(String(format: "%.2f", nx)))")
         ok(abs(Double(s.heights.reduce(0, +)) / 1.5 - Double(total)) < Double(total) * 0.1, "and the bank keeps its shape")
         ok(s.pieces.allSatisfy { abs($0.y - s.standY(at: $0.x, below: Double(s.top))) < 0.01 }, "and things stand on the new floor")
+        // 말풍선 크기: separate from 크기, default one step smaller than v1.1
+        let oldTalk = Double(Tuning.sizes[Tuning.defaultSize].bubble)
+        Tuning.bubbleLevel = Tuning.defaultBubbleSize
+        ok(Tuning.talkPx < oldTalk, "default bubble is smaller than v1.1 (\(Tuning.talkPx) < \(oldTalk) points per pixel)")
+        Tuning.bubbleLevel = 2
+        ok(Tuning.talkPx == oldTalk, "말풍선 크게 = the v1.1 size")
+        for size in 0..<Tuning.sizes.count {
+            Tuning.applySize(size)
+            var row: [String] = []
+            var prev = 0.0, grows = true
+            for lv in 0..<Tuning.bubbleSizes.count {
+                Tuning.bubbleLevel = lv
+                if Tuning.talkPx < prev { grows = false }
+                prev = Tuning.talkPx
+                ok(Tuning.talkPx >= 1 && Tuning.countdownPx >= 1 && Tuning.playPx >= 1, "크기 \(Tuning.sizes[size].name) 말풍선 \(Tuning.bubbleSizes[lv].name): never below 1 point per pixel")
+                row.append("\(Tuning.bubbleSizes[lv].name) \(Tuning.talkPx)/\(Tuning.countdownPx)/\(Tuning.playPx)")
+            }
+            ok(grows, "크기 \(Tuning.sizes[size].name): " + row.joined(separator: ", ") + " (talk/countdown/snowmen)")
+            let big = Tuning.bigCountdownBubblePoint
+            Tuning.bubbleLevel = 0
+            ok(Tuning.bigCountdownBubblePoint == big && big == Tuning.sizes[size].big, "the big countdown keeps its size (\(big))")
+        }
+        Tuning.applySize(Tuning.defaultSize)
+        Tuning.bubbleLevel = Tuning.bubbleOff
+        ok(Tuning.bubblesOff && Tuning.showsTalk(Texts.greeting) && !Tuning.showsTalk("물 한 잔 마시고 와") && !Tuning.showsTalk(Texts.goHome),
+           "말풍선 끄기: only the off-work greeting stays")
+        Tuning.bubbleLevel = Tuning.defaultBubbleSize
+
         print(bad == 0 ? "ok: \(n) checks" : "\(bad) of \(n) problems")
         return bad == 0 ? 0 : 1
     }
@@ -318,11 +354,15 @@ enum PlayDev {
             Tuning.applySize(kind == "size-small" ? 0 : 2)
             aw = 660 / Tuning.artPoint; ah = 372 / Tuning.artPoint
         }
-        defer { Tuning.applySize(Tuning.defaultSize) }
+        if kind == "moongge-menu" { ah = 190 }
+        if kind.hasPrefix("bubble-") { Tuning.bubbleLevel = ["bubble-small": 0, "bubble-normal": 1, "bubble-large": 2][kind] ?? 1 }
+        defer { Tuning.applySize(Tuning.defaultSize); Tuning.bubbleLevel = Tuning.defaultBubbleSize }
         let S = 2 * Tuning.artPoint
         let s = scene(aw, ah, seed: 9)
         s.settle(aw * 6)
         var countdownPx: Int?
+        var cursor: (Int, Int)?
+        var menuAt: (Int, Int)?
         switch kind {
         case "mood-sleepy", "mood-working", "mood-cheer", "mood-angry", "holiday":
             s.mood = ["mood-sleepy": .sleepy, "mood-working": .working, "mood-cheer": .cheer, "mood-angry": .angry(3), "holiday": .holiday][kind]!
@@ -333,7 +373,7 @@ enum PlayDev {
                 if let i = s.index(of: a) { s.pieces[i].radii = [7, 5]; s.pieces[i].decor = MadeDecor(hat: .ribbon, scarf: .pink, face: .smile, arms: .twig) }
             }
             if kind == "mood-angry" { s.overtime(level: 3) }
-            if kind == "holiday" { s.countdownText = Texts.holiday; s.hovering = true; countdownPx = 2 * Tuning.countdownBubblePoint }
+            if kind == "holiday" { s.countdownText = Texts.holiday; s.hovering = true; countdownPx = Int((2 * Tuning.countdownPx).rounded()) }
             if kind == "mood-sleepy" { s.resting = false }
             run(s, 0.4)
             if kind == "mood-angry" { s.say(Texts.goHomeLevels[2], seconds: 5) }
@@ -354,7 +394,7 @@ enum PlayDev {
             s.hovering = true
             s.mood = .working
             run(s, 0.1)
-            countdownPx = 2 * Tuning.countdownBubblePoint
+            countdownPx = Int((2 * Tuning.countdownPx).rounded())
         case "play":
             // a 3-ball snowman and a 2-ball one chatting, a ball rolling over the snow
             let a = ball(s, at: 120, r: 9)!
@@ -381,6 +421,64 @@ enum PlayDev {
             for _ in 0..<4 { s.step(dt: 1 / 30, cursor: nil) }
             placeMoongge(s, 70, 70)
             s.say(Texts.playBroke, seconds: 5)
+        case "pet":
+            let a = ball(s, at: 170, r: 7)!
+            if let i = s.index(of: a) { s.pieces[i].radii = [7, 5]; s.pieces[i].decor = MadeDecor(hat: .earmuffs, scarf: .pink, face: .grin) }
+            placeMoongge(s, 100, 58)
+            run(s, 0.3)
+            s.pet()
+            run(s, 1.1)
+            cursor = (Int(s.mx) + 5, s.moonggeBottom + 5)
+        case "tickle":
+            placeMoongge(s, 100, 58)
+            s.mood = .calm
+            run(s, 0.3)
+            s.poke()
+            s.tickle()
+            run(s, 0.25)
+            cursor = (Int(s.mx) + 5, s.moonggeBottom + 5)
+        case "quote":
+            placeMoongge(s, 90, 58)
+            s.mood = .working
+            run(s, 0.3)
+            s.say("물 한 잔 마시고 와", seconds: 5, then: Texts.onToday(3 * 3600 + 12 * 60), nextSeconds: 3)
+            run(s, 0.1)
+        case "bubble-small", "bubble-normal", "bubble-large":
+            let a = ball(s, at: 150, r: 7)!
+            if let i = s.index(of: a) {
+                s.pieces[i].radii = [7, 5]
+                s.pieces[i].decor = MadeDecor(hat: .beanie, scarf: .sky, face: .smile)
+                s.pieces[i].talk = Texts.chats[0].0
+                s.pieces[i].talkLeft = 9
+            }
+            placeMoongge(s, 60, 60)
+            s.mood = .calm
+            run(s, 0.1)
+            s.say("물 한 잔 마시고 와", seconds: 5)
+        case "friend-snowball":
+            placeMoongge(s, 120, 58)
+            s.mood = .calm
+            run(s, 0.3)
+            s.incomingSnowball(from: "눈송이")
+            for _ in 0..<120 { s.step(dt: 1 / 30, cursor: nil); if s.talkName != nil { break } }
+            for _ in 0..<2 { s.step(dt: 1 / 30, cursor: nil) }
+        case "visit-fight":
+            placeMoongge(s, 60, 78)
+            s.mood = .calm
+            s.visit(name: "눈송이")
+            run(s, 6)
+            if let i = s.visitors.indices.first {
+                s.visitors[i].phase = 3; s.visitors[i].hits = 1; s.visitors[i].phaseAge = 0
+                s.visitors[i].talk = Texts.fightHit[0]; s.visitors[i].talkLeft = 5
+                s.shots.append(s.aimedShot(fromX: s.visitors[i].x, fromY: 30, toX: s.mx, toY: s.my + 8, to: Shot.Target.moongge))
+            }
+            for _ in 0..<12 { s.step(dt: 1 / 30, cursor: nil) }
+        case "moongge-menu":
+            placeMoongge(s, 40, 150)
+            s.mood = .calm
+            run(s, 0.2)
+            cursor = (Int(s.mx) + 7, s.moonggeBottom + 9)
+            menuAt = cursor
         case "play-visit":
             placeMoongge(s, 150, 60)
             s.visit(name: "눈송이")
@@ -398,11 +496,12 @@ enum PlayDev {
         p.rect(0, 0, aw, ah, Palette.cream)
         Offscreen.drawDesk(p, aw, ah, s.ground)
         s.render(p)
+        if let c = cursor, menuAt == nil { p.cursor(tipX: c.0, tipY: c.1) }
         guard let img = art.makeImage(), let out = Bitmap.context(width: aw * S, height: ah * S) else { return 1 }
         out.interpolationQuality = .none
         out.draw(img, in: CGRect(x: 0, y: 0, width: aw * S, height: ah * S))
-        var said: [(tip: (x: Double, y: Double), text: String, name: String?, px: Int)] = s.playBubbles.map { ($0.tip, $0.text, $0.name, 2 * Tuning.countdownBubblePoint * 2) }
-        if let tip = s.bubbleTip { said.append((tip, s.talkText, s.talkName, 2 * Tuning.bubblePoint)) }
+        var said: [(tip: (x: Double, y: Double), text: String, name: String?, px: Int)] = s.playBubbles.map { ($0.tip, $0.text, $0.name, Int((2 * Tuning.playPx).rounded())) }
+        if let tip = s.bubbleTip { said.append((tip, s.talkText, s.talkName, Int((2 * Tuning.talkPx).rounded()))) }
         else if let px = countdownPx, let tip = s.countdownTip, let t = s.countdownText { said.append((tip, t, nil, px)) }
         for b in said {
             guard let b0 = Bubble.make(b.text, name: b.name, scale: b.px) else { continue }
@@ -410,6 +509,13 @@ enum PlayDev {
                                             art: Double(S), px: Double(b.px), canvasWidth: Double(aw * S), topLimit: Double(s.top * S))
             let bb = tail ? b0 : (Bubble.make(b.text, name: b.name, tail: false, scale: b.px) ?? b0)
             out.draw(bb.image, in: rect)
+        }
+        if let m = menuAt {
+            let menu = TouchDev.appMenu(info: Texts.countdown(3 * 3600 + 18 * 60))
+            p.cursor(tipX: m.0, tipY: m.1)
+            guard let img2 = art.makeImage() else { return 1 }
+            out.draw(img2, in: CGRect(x: 0, y: 0, width: aw * S, height: ah * S))
+            TouchDev.drawMenu(menu, in: out, x: CGFloat(m.0 * S + 6), top: CGFloat(m.1 * S - 6), scale: 2)
         }
         guard let final = out.makeImage() else { return 1 }
         return Offscreen.writePNG(final, to: URL(fileURLWithPath: path)) ? 0 : 1

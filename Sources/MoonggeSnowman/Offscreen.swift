@@ -45,7 +45,7 @@ enum Offscreen {
     static func renderShot(_ kind: String, to path: String) -> Int32 {
         let aw = 220, ah = 124, ground = 6, top = ah - 6
         let S = 2 * Tuning.artPoint                 // a Retina screen: 2 pixels per point
-        let bp = 2 * Tuning.countdownBubblePoint
+        let bp = Int((2 * Tuning.countdownPx).rounded())
         let scene = SnowScene(width: aw, height: ah, ground: ground, top: top, seed: 11)
         scene.settle(aw * 5)
         for _ in 0..<240 { scene.step(dt: 1 / 30, cursor: nil) }
@@ -113,7 +113,7 @@ enum Offscreen {
         out.interpolationQuality = .none
         out.draw(img, in: CGRect(x: 0, y: 0, width: aw * S, height: ah * S))
         var said: (tip: (x: Double, y: Double), text: String, px: Int)?
-        if let tip = scene.bubbleTip { said = (tip, scene.talkText, 2 * Tuning.bubblePoint) }
+        if let tip = scene.bubbleTip { said = (tip, scene.talkText, Int((2 * Tuning.talkPx).rounded())) }
         else if let tip = scene.countdownTip, let t = scene.countdownText { said = (tip, t, bp) }
         if let said, let b0 = Bubble.make(said.text, scale: said.px) {
             let (rect, tail) = Bubble.frame(tip: said.tip, width: b0.width, height: b0.height, tipX: b0.tipX,

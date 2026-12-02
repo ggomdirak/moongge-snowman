@@ -136,6 +136,10 @@ final class SnowScene {
     private var lastCursor: CGPoint?
     private var descentSpeed = 24.0
     var blush = 0.0
+    /// v1.2 touch reactions (Touch.swift).
+    var touch = TouchState()
+    /// Said when the current line is done (오늘의 한마디 -> time on today).
+    var queuedTalk: (text: String, seconds: Double)?
 
     // Moongge
     var mx: Double
@@ -271,6 +275,7 @@ final class SnowScene {
     func say(_ text: String, name: String? = nil, seconds: Double = Tuning.talkSeconds) {
         talkText = text
         talkName = name
+        queuedTalk = nil
         mode = .talking(seconds)
     }
 
@@ -290,7 +295,7 @@ final class SnowScene {
         case .arriving:
             if moveToward(mx, wanderY, speed: 26, dt: dt) { say(Texts.hello, seconds: helloSeconds) }
         case .wander:
-            if resting || mood == .sleepy { return }
+            if resting || mood == .sleepy || touch.holdsStill { return }
             if rest > 0 {
                 rest -= dt
             } else if moveToward(targetX, wanderY, speed: 5, dt: dt) {
@@ -307,7 +312,10 @@ final class SnowScene {
         case .descending:
             if moveToward(perchX, perchY, speed: descentSpeed, dt: dt) { say(Texts.greeting) }
         case .talking(let t):
-            if t - dt <= 0 {
+            if t - dt <= 0, let next = queuedTalk {
+                queuedTalk = nil
+                say(next.text, seconds: next.seconds)
+            } else if t - dt <= 0 {
                 mode = .wander
                 targetX = mx
                 rest = 0.5
@@ -527,6 +535,7 @@ final class SnowScene {
         time += dt
         blush = max(0, blush - dt)
         updateMoongge(dt)
+        stepTouch(dt)
         if !resting { spawn(dt) } else { melt(dt) }
         moveFlakes(dt)
         sweep(cursor)
@@ -539,7 +548,7 @@ final class SnowScene {
     /// True while something moves fast. Otherwise snow moves less than one
     /// art pixel per frame and a lower frame rate looks the same.
     func needsFullRate(cursor: CGPoint?) -> Bool {
-        if !puffs.isEmpty || blush > 0 { return true }
+        if !puffs.isEmpty || blush > 0 || touch.active { return true }
         if case .wander = mode {} else { return true }
         if let s = snowman, !s.done || s.yawn > 0 { return true }
         if draggingSnowman || dayBall?.rolling == true { return true }
@@ -550,7 +559,7 @@ final class SnowScene {
 
     /// Paused and nothing left moving: no need to draw again.
     var isStill: Bool {
-        guard resting, flakes.isEmpty, puffs.isEmpty, blush == 0 else { return false }
+        guard resting, flakes.isEmpty, puffs.isEmpty, blush == 0, !touch.active else { return false }
         if case .wander = mode {} else { return false }
         if let s = snowman, !s.done || s.yawn > 0 { return false }
         if draggingSnowman || dayBall?.rolling == true { return false }
@@ -727,9 +736,17 @@ final class SnowScene {
         if resting { bob = 0 }
         if case .dragged = mode { bob = 0 }
         let sleepy = resting || (mood == .sleepy && free)
-        p.moongge(left: moonggeLeft + shake, bottom: moonggeBottom + bob, shape: shape, flip: flip,
-                  blink: blinking, sleeping: sleepy, blush: blush > 0 || isAngry(2))
-        if free && !resting { drawMood(p, left: moonggeLeft + shake, bottom: moonggeBottom + bob) }
+        shake += tickleShake
+        if touch.holdsStill { bob = 0 }
+        if let back = backColors {
+            // sulking: its back to you
+            p.moongge(left: moonggeLeft + shake, bottom: moonggeBottom, shape: shape, flip: !flip, colors: back)
+        } else {
+            p.moongge(left: moonggeLeft + shake, bottom: moonggeBottom + bob, shape: shape, flip: flip,
+                      blink: blinking && touch.pet <= 0, sleeping: sleepy && touch.pet <= 0, blush: blush > 0 || isAngry(2))
+            if free && !resting && touch.pet <= 0 { drawMood(p, left: moonggeLeft + shake, bottom: moonggeBottom + bob) }
+            drawTouch(p, left: moonggeLeft + shake, bottom: moonggeBottom + bob)
+        }
         if case .blowing = mode { drawBreath(p) }
     }
 

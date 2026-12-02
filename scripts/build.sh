@@ -5,8 +5,9 @@
 #   scripts/build.sh --dev [--server http://127.0.0.1:8787]   developer build (local server allowed, developer options)
 #   scripts/build.sh --devtools ...                      any build plus the developer options (--play-check, --render-shot …)
 #   ARCHS=arm64 scripts/build.sh ...                     one architecture only
-# The same can be given as FRIENDS_SERVER=<url> and DEV=1. There is no default
-# server: what you pass is what goes in the app.
+# The same can be given as FRIENDS_SERVER=<url> and DEV=1. This script has no
+# default server: what you pass is what goes in the app (install.sh and
+# BuildConfig.swift carry the public server for people building it themselves).
 # Output: build/MoonggeSnowman.app
 set -euo pipefail
 cd "$(dirname "$0")/.."

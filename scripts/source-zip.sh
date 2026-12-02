@@ -85,6 +85,16 @@ elif [ -n "$SERVER" ]; then
 fi
 SERVER="$(sed -n 's/^FRIENDS_SERVER="\(.*\)"$/\1/p' "$STAGE/install.sh")"
 
+# Inside the zip the guide's links must point at the zip's own file names
+# (INSTALL-FROM-SOURCE.md is README.md here), and every relative link or
+# picture must be in the zip.
+sed -i '' 's|](INSTALL-FROM-SOURCE.md)|](README.md)|g' "$STAGE/GUIDE.md"
+for md in "$STAGE/GUIDE.md" "$STAGE/README.md"; do
+  for link in $( { grep -oE '\]\([^)#]+\)' "$md" | sed -E 's/^\]\((.*)\)$/\1/'; grep -oE 'src="[^"]+"' "$md" | sed -E 's/^src="(.*)"$/\1/'; } | grep -vE '^(https?:|mailto:)' | sort -u); do
+    [ -e "$STAGE/$link" ] || { echo "zip 안에 없는 링크: $(basename "$md") → $link" >&2; exit 1; }
+  done
+done
+
 # Nothing private in the text files.
 if grep -rnE '/Users/|/private/tmp|jamjam|claude\.ai|session_|Co-Authored-By|ggomdirak/office' "$STAGE" --include='*.swift' --include='*.sh' --include='*.md' --include='*.txt' ; then
   echo "공개하면 안 되는 글이 있어요(위 줄)." >&2; exit 1

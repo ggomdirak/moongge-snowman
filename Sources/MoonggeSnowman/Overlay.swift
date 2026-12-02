@@ -65,6 +65,10 @@ final class ScreenStage {
     var onPieceMenu: ((NSEvent, NSView, Int, Bool) -> Void)?
     /// The off-work snowman was right-clicked.
     var onSnowmanRightClick: ((NSEvent, NSView) -> Void)?
+    /// Moongge was right-clicked (or control-clicked): the app shows its menu.
+    var onMoonggeRightClick: ((NSEvent, NSView) -> Void)?
+    /// Moongge was double-clicked (no third click came): today's line.
+    var onQuote: (() -> Void)?
     /// Something you made changed (to save).
     var onPlayChanged: (() -> Void)?
     /// Extra hearts to float over Moongge (friends' cheers).
@@ -88,6 +92,8 @@ final class ScreenStage {
     private var holdingPiece: Int?
     private var pieceGrab = CGPoint.zero
     private var samples: [(t: Double, p: CGPoint)] = []
+    private var pet = PetDetector()
+    private var taps = TapCounter()
 
     static func displayID(of screen: NSScreen) -> CGDirectDisplayID {
         (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
@@ -167,6 +173,10 @@ final class ScreenStage {
 
     private func mouseDown(_ e: NSEvent) {
         let p = art(of: e)
+        if e.modifierFlags.contains(.control), scene.hitPiece(p) == nil, scene.hitMoongge(p) {
+            onMoonggeRightClick?(e, view)
+            return
+        }
         if let id = scene.hitPiece(p) {
             pressingPiece = id
             pressStart = p
@@ -244,7 +254,7 @@ final class ScreenStage {
         holdingPiece = nil
         samples.removeAll()
         if pressing {
-            if dragging { scene.endDrag() } else if !droppedBall { scene.poke() }
+            if dragging { scene.endDrag() } else if !droppedBall { tapMoongge() }
         }
         if pressingSnowman {
             if draggingSnowman {
@@ -260,6 +270,18 @@ final class ScreenStage {
         draggingSnowman = false
     }
 
+    /// A short click on Moongge: snow as before (펑펑), and quick clicks count.
+    private func tapMoongge() {
+        scene.poke()
+        let gap = Tuning.tapGap ?? min(0.6, max(0.25, NSEvent.doubleClickInterval))
+        switch taps.tap(now: CACurrentMediaTime(), gap: gap) {
+        case .tickle?: scene.tickle()
+        case .sulk?: scene.sulk()
+        case .blizzard?: scene.startBlizzard()
+        default: break
+        }
+    }
+
     private func releaseVelocity(_ e: NSEvent) -> CGPoint {
         let p = art(of: e)
         samples.append((e.timestamp, p))
@@ -273,6 +295,8 @@ final class ScreenStage {
         let p = art(of: e)
         if let id = scene.hitPiece(p) {
             onPieceMenu?(e, view, id, true)
+        } else if scene.hitMoongge(p) {
+            onMoonggeRightClick?(e, view)
         } else if scene.hitSnowman(p) {
             onSnowmanRightClick?(e, view)
         }
@@ -298,6 +322,13 @@ final class ScreenStage {
             if scene.dropBallFromMoongge() { onPlayChanged?() }
         }
         scene.hovering = onMoongge && !pressing
+        // petting: the cursor rubbing over Moongge without pressing
+        if let c, onMoongge, !interactiveBusy {
+            if pet.feed(x: c.x - scene.mx, now: CACurrentMediaTime()) { scene.pet() }
+        } else {
+            pet.reset()
+        }
+        if taps.poll(now: CACurrentMediaTime()) == .quote { onQuote?() }
         if window.ignoresMouseEvents == interactive { window.ignoresMouseEvents = !interactive }
 
         // the cursor sweeps snow unless you are writing (option) or holding Moongge
@@ -322,6 +353,8 @@ final class ScreenStage {
         draw()
     }
 
+    private var interactiveBusy: Bool { pressing || doodling || pressingSnowman || pressingPiece != nil }
+
     private func draw() {
         drawnOnce = true
         ctx.clear(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
@@ -331,14 +364,16 @@ final class ScreenStage {
         artLayer.contents = ctx.makeImage()
 
         // what Moongge says wins over the small countdown bubble
-        var said: (tip: (x: Double, y: Double), text: String, name: String?, px: Int)?
-        if let tip = scene.bubbleTip {
-            said = (tip, scene.talkText, scene.talkName, Tuning.bubblePoint)
+        // (말풍선 끄기: only the off-work greeting and the big countdown stay)
+        var said: (tip: (x: Double, y: Double), text: String, name: String?, px: Double)?
+        if let tip = scene.bubbleTip, Tuning.showsTalk(scene.talkText) {
+            said = (tip, scene.talkText, scene.talkName, Tuning.talkPx)
         } else if let tip = scene.countdownTip, let text = scene.countdownText {
-            said = (tip, text, nil, scene.countdownBig ? Tuning.bigCountdownBubblePoint : Tuning.countdownBubblePoint)
+            if scene.countdownBig { said = (tip, text, nil, Double(Tuning.bigCountdownBubblePoint)) }
+            else if !Tuning.bubblesOff { said = (tip, text, nil, Tuning.countdownPx) }
         }
         if let said {
-            let a = Double(Tuning.artPoint), s = Double(said.px)
+            let a = Double(Tuning.artPoint), s = devicePx(said.px)
             guard let b0 = bubble(said.text, name: said.name, tail: true, px: said.px) else { return }
             let (rect, tail) = Bubble.frame(tip: said.tip, width: b0.width, height: b0.height, tipX: b0.tipX,
                                             art: a, px: s, canvasWidth: frame.width,
@@ -354,8 +389,8 @@ final class ScreenStage {
     }
 
     private func drawPlayBubbles() {
-        let list = scene.playBubbles.prefix(4)
-        let a = Double(Tuning.artPoint), s = Double(Tuning.countdownBubblePoint * 2)
+        let list = Tuning.bubblesOff ? [] : scene.playBubbles.prefix(4)
+        let a = Double(Tuning.artPoint), s = devicePx(Tuning.playPx)
         for (k, said) in list.enumerated() {
             if k >= playBubbleLayers.count {
                 let l = CALayer()
@@ -367,10 +402,10 @@ final class ScreenStage {
                 playBubbleLayers.append(l)
             }
             let l = playBubbleLayers[k]
-            guard let b0 = bubble(said.text, name: said.name, tail: true, px: Int(s)) else { continue }
+            guard let b0 = bubble(said.text, name: said.name, tail: true, px: Tuning.playPx) else { continue }
             let (rect, tail) = Bubble.frame(tip: said.tip, width: b0.width, height: b0.height, tipX: b0.tipX,
                                             art: a, px: s, canvasWidth: frame.width, topLimit: Double(scene.top) * a)
-            let b = tail ? b0 : (bubble(said.text, name: said.name, tail: false, px: Int(s)) ?? b0)
+            let b = tail ? b0 : (bubble(said.text, name: said.name, tail: false, px: Tuning.playPx) ?? b0)
             l.contents = b.image
             l.frame = rect
             l.isHidden = false
@@ -378,9 +413,15 @@ final class ScreenStage {
         for k in list.count..<playBubbleLayers.count where !playBubbleLayers[k].isHidden { playBubbleLayers[k].isHidden = true }
     }
 
-    private func bubble(_ text: String, name: String?, tail: Bool, px: Int) -> Bubble? {
+    /// Real screen pixels per bubble pixel: a whole number, so 1.5 points
+    /// is 3 pixels on a Retina screen (and 2 on a plain one).
+    private func deviceScale(_ px: Double) -> Int { max(1, Int((max(1, px) * max(1, backing)).rounded())) }
+    /// The points one bubble pixel really takes after rounding.
+    private func devicePx(_ px: Double) -> Double { Double(deviceScale(px)) / max(1, backing) }
+
+    private func bubble(_ text: String, name: String?, tail: Bool, px: Double) -> Bubble? {
         // drawn at the screen's real pixels so the nickname is sharp
-        let scale = max(1, px) * max(1, Int(backing.rounded()))
+        let scale = deviceScale(px)
         let key = "\(tail ? "t" : "n")\(scale):\(name ?? "")\u{1}\(text)"
         if let b = bubbles[key] { return b }
         if bubbles.count > 40 { bubbles.removeAll() }

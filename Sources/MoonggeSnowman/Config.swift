@@ -47,6 +47,8 @@ enum Texts {
     /// Calendar weekday order: 1 = Sunday ... 7 = Saturday. Shown Monday first.
     static let weekdayNames = [1: "일요일", 2: "월요일", 3: "화요일", 4: "수요일", 5: "목요일", 6: "금요일", 7: "토요일"]
     static let sizeMenu = "크기"
+    static let bubbleSizeMenu = "말풍선 크기"
+    static let bubbleOffMenu = "말풍선 끄기 (퇴근 인사만)"
     static let countdownBigMenu = "퇴근 카운트다운 크게 보기(1시간 반 전부터 분으로)"
     /// "퇴근까지 89분" (the big countdown).
     static func countdownMinutes(_ secondsLeft: Int) -> String { "퇴근까지 \(max(1, (secondsLeft + 59) / 60))분" }
@@ -85,6 +87,8 @@ enum Texts {
     static let wallpaperMenu = "겨울 배경화면"
     static let wallpaperRestore = "원래 배경화면으로"
     static let wallpaperFailed = "배경화면을 바꾸지 못했어요"
+    /// After 원래 배경화면으로, when the old one was a moving (Aerial) picture.
+    static let wallpaperMoving = "움직이는 배경은 시스템 설정에서 다시 골라 줘"
     static let loginItem = "로그인할 때 켜기"
     static let loginItemFailed = "로그인 항목에 넣지 못했어요. 시스템 설정 › 일반 › 로그인 항목에서 켤 수 있어요"
     static let howToMenu = "사용법"
@@ -107,6 +111,9 @@ enum Texts {
         "빨리 지나가면 쌓인 눈이 쓸려요",
         "퇴근 시각엔 오늘의 눈사람이 서요",
         "⌃⌥⌘W 일할 때 모드 · ⌃⌥⌘B 숨기기",
+        "뭉게를 오른쪽 클릭하면 바로 쓰는 메뉴",
+        "뭉게 위를 좌우로 문지르면 좋아해요",
+        "뭉게를 두 번 누르면 오늘의 한마디",
     ]
     /// Menu switch for the countdown bubble over Moongge.
     static let countdownMenu = "퇴근 카운트다운 말풍선"
@@ -130,6 +137,15 @@ enum Texts {
     /// A friend's snowman visiting says this after the nickname.
     static let visitorHello = "퇴근했어 안녕!"
     static let blownPieces = "후~ 잘 가"
+    /// A visiting friend's snowman after a snowball fight.
+    static let visitorBye = "나 집에 간다~"
+    /// A real friend's snowball hit (said after the nickname).
+    static let snowballFrom = "눈덩이 던졌어!"
+    /// Throwing to a friend too often (server 429 or the 1-minute wait).
+    static let snowballWait = "조금 있다 다시 던져 줘"
+    static let snowballResting = "친구 칸이 잠깐 쉬는 중이야"
+    static let throwMenu = "눈덩이 던지기"
+    static func throwBack(_ name: String) -> String { "\(name)에게 되던지기" }
     /// Two snowmen standing close: one says the first line, the other answers.
     static let chats: [(String, String)] = [
         ("오늘 점심 뭐 먹지", "눈 먹자"),
@@ -146,9 +162,67 @@ enum Texts {
     /// Moongge sometimes joins a chat.
     static let moonggeChats = ["나도 끼워 줘", "둘이 친하네", "히히"]
 
+    // v1.2 Moongge's right-click menu (뭉게 오른쪽 클릭)
+    static let buildNowMenu = "눈사람 바로 세우기"
+    static let buildTwo = "두 칸"
+    static let buildThree = "세 칸"
+    static let buildAny = "아무거나"
+    static let blowMenu = "후~ 치우기"
+    static let blowSnow = "쌓인 눈"
+    static let blowPlay = "놀이 눈사람"
+    static let quoteMenu = "오늘의 한마디"
+    static let fullMenu = "전체 메뉴 열기"
+    /// Right-click menu's first line after off-work (no countdown then).
+    static func offWorkLine(_ seconds: Int) -> String { together(seconds) }
+
+    // v1.2 touching Moongge
+    /// Petted (cursor rubbing left and right over Moongge).
+    static let petted = ["히히 좋아", "기분 좋다", "더 해 줘"]
+    /// Clicked quickly 3 times.
+    static let tickled = "간지러워"
+    /// Clicked quickly 5 times: turns its back for a moment.
+    static let sulked = "흥 안 놀아"
+    /// Clicked quickly 10 times: a snowstorm.
+    static let blizzard = "눈보라다!"
+    /// Said after today's line: how long the app was on today.
+    static func onToday(_ seconds: Int) -> String {
+        let h = seconds / 3600, m = (seconds % 3600) / 60
+        return h > 0 ? "오늘 \(h)시간 \(m)분 같이 있었어" : "오늘 \(m)분 같이 있었어"
+    }
+
+    /// Lines about sound that Moongge says (pixel letters).
+    static let soundLines: [String] = []   // Moongge says nothing about sound (the menu and one note do)
+
     static func together(_ seconds: Int) -> String {
         let h = seconds / 3600, m = (seconds % 3600) / 60
         return "오늘 함께한 시간: \(h)시간 \(m)분"
+    }
+}
+
+/// 오늘의 한마디 (double-click Moongge): our own lines for office days,
+/// in Moongge's 반말. Grouped by part of the day; `any` fits all day.
+/// The pixel letters draw any Hangul; marks allowed: ? ! . , ~
+enum Quotes {
+    enum Slot: CaseIterable { case morning, lunch, afternoon, evening, any }
+    static let lines: [Slot: [String]] = [
+        .morning: ["좋은 아침 오늘도 해 보자", "아침은 먹었어?", "커피 한 잔 하고 시작하자",
+                   "오늘 할 일 세 개만 정해 봐", "급한 것부터 하나씩", "메일은 나중에 한 번에 보자"],
+        .lunch: ["점심 메뉴는 정했어?", "밥은 꼭 먹고 와", "점심 먹고 잠깐 걷자",
+                 "따뜻한 국물 어때", "배부르면 좀 졸리지", "양치는 했어?"],
+        .afternoon: ["어깨 한 번 돌려", "물 한 잔 마시고 와", "눈 좀 감았다 떠",
+                     "창밖 한 번 보고 와", "간식 하나 먹을래?", "허리 펴고 앉자"],
+        .evening: ["조금만 더 하면 퇴근이야", "내일 할 일은 내일 하자", "오늘도 고생 많았어",
+                   "책상 정리하고 가자", "집에 가서 푹 쉬어", "저녁은 맛있는 거 먹자"],
+        .any: ["잘하고 있어", "숨 한 번 크게 쉬어", "기지개 쭉 펴 봐",
+               "모니터랑 좀 떨어져 앉자", "힘들면 쉬어도 돼", "나는 여기 있을게"],
+    ]
+    /// Part of the day: morning until 2 h after the start of work (before
+    /// 11:00 only; later mornings get afternoon lines), lunch 11:00-13:59, evening from 1 h before off-work.
+    static func slot(minute now: Int, workStart: Int, offWork: Int) -> Slot {
+        if now >= offWork - 60 || now < 5 * 60 { return .evening }
+        if now >= 11 * 60 && now < 14 * 60 { return .lunch }
+        if now < 11 * 60 { return now < workStart + 120 ? .morning : .afternoon }
+        return .afternoon
     }
 }
 
@@ -169,11 +243,72 @@ enum MadeNames {
     }
 }
 
+/// Sound (v1.2): off by default. Music-box carols made in code from old
+/// public-domain melodies (no lyrics): Jingle Bells (James Lord Pierpont,
+/// 1857), Deck the Halls (Welsh traditional), We Wish You a Merry Christmas
+/// (English traditional). Volume 0...1, at most 0.5 by default.
+enum SoundConfig {
+    static let carolVolume = 0.35
+    static let dingVolume = 0.45
+    static let gapSeconds = 1.5
+    static let allId = "all"
+    static let menu = "소리"
+    static let onTitle = "소리 켜기"
+    static let carolsTitle = "캐롤 틀기"
+    static let allTitle = "모두 차례로"
+    static let stopTitle = "캐롤 끄기"
+    static let askTitle = "소리를 켤까요?"
+    static let askText = """
+    켜면 다 만든 놀이 눈사람을 누를 때 '띵' 소리가 나요.
+    캐롤은 메뉴의 "캐롤 틀기"에서 고를 때만 나와요.
+    회사라면 이어폰이나 맥 소리 크기를 먼저 확인해 주세요. 부장님 온다(⌃⌥⌘B)를 누르면 캐롤도 멈춰요.
+    """
+    static let askOK = "켜기"
+    static let askCancel = "취소"
+
+    private static func n(_ list: [(Int, Double)]) -> [Note] { list.map { Note(midi: $0.0, beats: $0.1) } }
+    // MIDI: 67 G4, 69 A4, 71 B4, 72 C5, 74 D5, 76 E5, 77 F5, 78 F#5, 79 G5, 81 A5, 83 B5, 84 C6
+    static let carols: [Carol] = [
+        Carol(id: "jingle", title: "징글벨 (Jingle Bells)", bpm: 132, notes: n([
+            (76, 1), (76, 1), (76, 2), (76, 1), (76, 1), (76, 2), (76, 1), (79, 1), (72, 1.5), (74, 0.5), (76, 4),
+            (77, 1), (77, 1), (77, 1.5), (77, 0.5), (77, 1), (76, 1), (76, 1), (76, 0.5), (76, 0.5),
+            (76, 1), (74, 1), (74, 1), (76, 1), (74, 2), (79, 2),
+            (76, 1), (76, 1), (76, 2), (76, 1), (76, 1), (76, 2), (76, 1), (79, 1), (72, 1.5), (74, 0.5), (76, 4),
+            (77, 1), (77, 1), (77, 1.5), (77, 0.5), (77, 1), (76, 1), (76, 1), (76, 0.5), (76, 0.5),
+            (79, 1), (79, 1), (77, 1), (74, 1), (72, 4),
+        ])),
+        Carol(id: "deck", title: "Deck the Halls", bpm: 120, notes: n([
+            (79, 1.5), (77, 0.5), (76, 1), (74, 1), (72, 1), (74, 1), (76, 1), (72, 1),
+            (74, 0.5), (76, 0.5), (77, 0.5), (74, 0.5), (76, 1.5), (74, 0.5), (72, 1), (71, 1), (72, 2),
+            (79, 1.5), (77, 0.5), (76, 1), (74, 1), (72, 1), (74, 1), (76, 1), (72, 1),
+            (74, 0.5), (76, 0.5), (77, 0.5), (74, 0.5), (76, 1.5), (74, 0.5), (72, 1), (71, 1), (72, 2),
+            (74, 1.5), (76, 0.5), (77, 1), (74, 1), (76, 1.5), (77, 0.5), (79, 1), (74, 1),
+            (76, 0.5), (78, 0.5), (79, 1), (81, 0.5), (83, 0.5), (84, 1), (83, 1), (81, 1), (79, 2),
+            (79, 1.5), (77, 0.5), (76, 1), (74, 1), (72, 1), (74, 1), (76, 1), (72, 1),
+            (81, 0.5), (81, 0.5), (81, 0.5), (81, 0.5), (79, 1.5), (77, 0.5), (76, 1), (74, 1), (72, 2),
+        ])),
+        Carol(id: "wish", title: "We Wish You a Merry Christmas", bpm: 150, notes: n([
+            (67, 1),
+            (72, 1), (72, 0.5), (74, 0.5), (72, 0.5), (71, 0.5), (69, 1), (69, 1), (69, 1),
+            (74, 1), (74, 0.5), (76, 0.5), (74, 0.5), (72, 0.5), (71, 1), (67, 1), (67, 1),
+            (76, 1), (76, 0.5), (77, 0.5), (76, 0.5), (74, 0.5), (72, 1), (69, 1), (67, 0.5), (67, 0.5),
+            (69, 1), (74, 1), (71, 1), (72, 3),
+        ])),
+    ]
+}
+
 /// Names of our winter wallpapers (menu).
 enum WallpaperTexts {
     static let dayVillage = "낮 눈 언덕 마을"
     static let nightTown = "눈 내리는 밤 동네"
     static let duskField = "노을 들판 눈사람"
+    static let busStop = "눈 오는 출근길 정류장"
+    static let officeWindow = "사무실 창밖 눈"
+    static let foodCart = "퇴근길 포장마차 불빛"
+    static let hanokAlley = "눈 덮인 한옥 골목"
+    static let winterSea = "겨울 바다"
+    static let skiLift = "밤 스키장 리프트"
+    static let cocoaWindow = "코코아 창가"
 }
 
 /// Pages the menu opens in the browser (the app itself makes no connection).
@@ -227,6 +362,25 @@ enum Tuning {
         let s = sizes[min(sizes.count - 1, max(0, i))]
         artPoint = s.art; bubblePoint = s.bubble; countdownBubblePoint = s.countdown; bigCountdownBubblePoint = s.big
     }
+    /// 말풍선 크기 (separate from 크기): 작게 · 보통 · 크게 · 끄기. Each is a
+    /// share of the bubble size above; "크게" is the v1.1 size. Never below
+    /// one point per letter pixel (11 px Hangul stays readable on a Mac).
+    /// The big countdown keeps its own size.
+    static let bubbleSizes: [(name: String, share: Double)] = [("작게", 0.5), ("보통", 0.75), ("크게", 1.0)]
+    static let bubbleOff = 3
+    static let defaultBubbleSize = 1
+    static var bubbleLevel = defaultBubbleSize
+    private static var bubbleShare: Double { bubbleSizes[min(bubbleSizes.count - 1, max(0, bubbleLevel))].share }
+    /// Points per pixel of what Moongge says.
+    static var talkPx: Double { max(1, Double(bubblePoint) * bubbleShare) }
+    /// Points per pixel of the small countdown bubble.
+    static var countdownPx: Double { max(1, Double(countdownBubblePoint) * bubbleShare) }
+    /// Points per pixel of what made snowmen say.
+    static var playPx: Double { max(1, Double(countdownBubblePoint * 2) * bubbleShare) }
+    static var bubblesOff: Bool { bubbleLevel == bubbleOff }
+    /// With bubbles off only the off-work greeting still shows.
+    static func showsTalk(_ text: String) -> Bool { !bubblesOff || text == Texts.greeting }
+
     /// Big countdown: from this many seconds before off-work, in minutes and big.
     static let bigCountdownSeconds = 90 * 60
     /// Default start of work (minutes after midnight) and the menu's choices.
@@ -279,6 +433,43 @@ enum Tuning {
     static let autoFight = true
     /// Paused (눈 멈추기): one layer of the bank melts in this many seconds.
     static let meltSecondsPerLayer = 30.0
+    // v1.2 touching Moongge
+    /// Petting: the cursor (not pressed) turns back this many times over
+    /// Moongge within `petWindow` seconds, each stroke at least
+    /// `petMinStroke` art px long. A press never counts (that is a drag).
+    static let petTurns = 4
+    static let petWindow = 1.6
+    static let petMinStroke = 1.5
+    /// Happy closed eyes and hearts for this long.
+    static let petSeconds = 2.4
+    /// Quick clicks: the next click within this many seconds counts on
+    /// (nil: the Mac's double-click speed).
+    static let tapGap: Double? = nil
+    static let tickleTaps = 3
+    static let sulkTaps = 5
+    static let blizzardTaps = 10
+    static let sulkSeconds = 3.0
+    static let blizzardSeconds = 2.5
+    static let blizzardFlakes = 420
+    /// 오늘의 한마디: how long the line stays, then the time-on line.
+    static let quoteSeconds = 4.5
+    static let quoteTimeSeconds = 3.0
+    /// Not the same line again within this many picks.
+    static let quoteNoRepeat = 5
+    /// 눈사람 바로 세우기: ball radii (bottom first).
+    static let instantTwo: [Double] = [8, 6]
+    static let instantThree: [Double] = [9, 7, 5]
+
+    /// A visiting friend's snowman: how many of your hits before it goes
+    /// home, how soon it throws back, how long it waits for your next throw.
+    static let visitorFightRounds = 3
+    static let visitorThrowBack = 0.9
+    static let visitorFightIdle = 7.0
+    /// A real friend: one snowball per friend per minute (same as the server),
+    /// at most this many shown from one look at the list.
+    static let snowballGap = 60.0
+    static let snowballsShown = 3
+
     /// Read window positions (for window tops) this often, seconds.
     static let windowTopsEvery = 0.35
 

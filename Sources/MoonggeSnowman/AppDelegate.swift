@@ -25,6 +25,9 @@ struct Store {
         static let workDays = "workDays"
         static let size = "sizeLevel"
         static let countdownBig = "countdownBig"
+        static let bubbleSize = "bubbleSize"
+        static let sound = "soundOn"
+        static let soundAsked = "soundAsked"
     }
 
     /// Start of work, minutes after midnight (dozing before it).
@@ -37,6 +40,22 @@ struct Store {
     var workDays: Set<Int> {
         get { (d.array(forKey: Key.workDays) as? [Int]).map { Set($0.filter { (1...7).contains($0) }) } ?? Tuning.defaultWorkDays }
         nonmutating set { d.set(newValue.sorted(), forKey: Key.workDays) }
+    }
+
+    /// 말풍선 크기: 0 작게, 1 보통, 2 크게, 3 끄기 (Tuning.bubbleSizes).
+    var bubbleSize: Int {
+        get { min(Tuning.bubbleOff, max(0, (d.object(forKey: Key.bubbleSize) as? Int) ?? Tuning.defaultBubbleSize)) }
+        nonmutating set { d.set(newValue, forKey: Key.bubbleSize) }
+    }
+
+    /// Sound on (off by default) and whether the one-time note was shown.
+    var soundOn: Bool {
+        get { d.bool(forKey: Key.sound) }
+        nonmutating set { d.set(newValue, forKey: Key.sound) }
+    }
+    var soundAsked: Bool {
+        get { d.bool(forKey: Key.soundAsked) }
+        nonmutating set { d.set(newValue, forKey: Key.soundAsked) }
     }
 
     /// 작게 · 보통 · 크게 (Tuning.sizes).
@@ -182,6 +201,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var offWorkAt: Date?
     private var nextOvertime: Date?
     private var snowmanUp = false
+    /// The off-work snowman's size step, fixed when it stood up (the screen
+    /// and friends both use it; time on after off-work does not grow it).
+    private var offWorkLevel: Int?
     private var greetedToday = false
     private var secondsSinceSave = 0
     /// When someone was first at this Mac today (launch, or the first awake
@@ -192,6 +214,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// Seconds left to off-work (nil after off-work), for the menu's first line.
     private var secondsLeft: Int?
     private var lastWorkDayCheck = (day: "", work: true)
+    private var quotes = QuotePicker()
+    /// The last friend who threw a snowball (for "되던지기", 10 minutes).
+    private var lastSnowball: (id: String, name: String, at: Date)?
+    let sound = SoundPlayer()
+    private let soundItem = NSMenuItem()
 
     /// Developer options: pretend off-work comes N seconds after launch,
     /// overtime nags every M seconds, and (`--day-speed K`) the day runs K
@@ -213,6 +240,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         Tuning.applySize(store.sizeLevel)
+        Tuning.bubbleLevel = store.bubbleSize
+        sound.on = store.soundOn
         seconds = store.seconds(for: day)
         buildMenu()
         rebuildStages(arrive: true)
@@ -238,6 +267,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
 
         friends?.onEvent = { [weak self] e in self?.friendEvent(e) }
+        friends?.onThrow = { [weak self] id in self?.throwSnowball(to: id, from: nil) }
         friends?.start()
 
         clockTimer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.clockTick() }
@@ -296,7 +326,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(toggleItem)
         menu.addItem(.separator())
 
-        menu.addItem(item(Texts.giveBall, #selector(giveBall)))
+        menu.addItem(item(Texts.giveBall, #selector(giveBall(_:))))
+        menu.addItem(buildNowItem())
+        menu.addItem(item(Texts.quoteMenu, #selector(showQuote)))
         menu.addItem(item(Texts.clearSnow, #selector(clearSnow)))
         menu.addItem(item(Texts.clearPlay, #selector(clearPlay)))
         decorItem.title = Texts.decorMenu
@@ -336,6 +368,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(workDaysItem)
         let sizeSub = NSMenu()
         for (i, sz) in Tuning.sizes.enumerated() { sizeSub.addItem(item(sz.name, #selector(pickSize(_:)), tag: i)) }
+        addBubbleItems(to: sizeSub)
         sizeItem.submenu = sizeSub
         menu.addItem(sizeItem)
         countdownSwitch.title = Texts.countdownMenu
@@ -346,6 +379,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         countdownBigItem.target = self
         countdownBigItem.action = #selector(toggleCountdownBig)
         menu.addItem(countdownBigItem)
+        soundItem.title = SoundConfig.menu
+        soundItem.submenu = makeSoundMenu()
+        menu.addItem(soundItem)
         windowTopsItem.title = Texts.windowTops
         windowTopsItem.target = self
         windowTopsItem.action = #selector(toggleWindowTops)
@@ -396,6 +432,227 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return m
     }
 
+    /// "눈사람 바로 세우기 ▸ 두 칸 · 세 칸 · 아무거나" (tag = balls, 0 = any).
+    private func buildNowItem(stage: ScreenStage? = nil) -> NSMenuItem {
+        let sub = NSMenu()
+        for (t, n) in [(Texts.buildTwo, 2), (Texts.buildThree, 3), (Texts.buildAny, 0)] {
+            let it = item(t, #selector(buildNow(_:)), tag: n)
+            it.representedObject = stage
+            sub.addItem(it)
+        }
+        let it = NSMenuItem(title: Texts.buildNowMenu, action: nil, keyEquivalent: "")
+        it.submenu = sub
+        return it
+    }
+
+    /// Moongge's right-click menu: the things used most, in one click.
+    /// Built fresh each time (its check marks are read then). `stage` is the
+    /// screen whose Moongge was clicked.
+    func moonggeMenu(for stage: ScreenStage?, info line: String? = nil) -> NSMenu {
+        let m = NSMenu()
+        let info = NSMenuItem(title: line ?? countdownLine ?? Texts.offWorkLine(seconds), action: nil, keyEquivalent: "")
+        info.isEnabled = false
+        m.addItem(info)
+        m.addItem(.separator())
+        let give = item(Texts.giveBall, #selector(giveBall(_:)))
+        give.representedObject = stage
+        m.addItem(give)
+        m.addItem(buildNowItem(stage: stage))
+        m.addItem(.separator())
+        let work = item(Texts.workMode, #selector(toggleWorkMode))
+        work.keyEquivalent = HotKey.work.key
+        work.keyEquivalentModifierMask = [.control, .option, .command]
+        work.state = store.workMode ? .on : .off
+        m.addItem(work)
+        let hide = item(hidden ? Texts.unhide : Texts.hide, #selector(toggleHidden))
+        hide.keyEquivalent = HotKey.hide.key
+        hide.keyEquivalentModifierMask = [.control, .option, .command]
+        m.addItem(hide)
+        m.addItem(.separator())
+        func sub(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+            let s = NSMenu()
+            items.forEach { s.addItem($0) }
+            let it = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            it.submenu = s
+            return it
+        }
+        let lv = store.snowLevel
+        m.addItem(sub("\(Texts.snowMenu): \(Tuning.snowLevels[lv].name)", Tuning.snowLevels.enumerated().map { i, l in
+            let it = item(l.name, #selector(pickSnow(_:)), tag: i); it.state = i == lv ? .on : .off; return it
+        }))
+        m.addItem(sub(Texts.blowMenu, [item(Texts.blowSnow, #selector(clearSnow)), item(Texts.blowPlay, #selector(clearPlay))]))
+        m.addItem(item(running ? Texts.pause : Texts.resume, #selector(toggleRunning)))
+        let sz = store.sizeLevel
+        let sizeIt = sub("\(Texts.sizeMenu): \(Tuning.sizes[sz].name)", Tuning.sizes.enumerated().map { i, z in
+            let it = item(z.name, #selector(pickSize(_:)), tag: i); it.state = i == sz ? .on : .off; return it
+        })
+        if let sm = sizeIt.submenu {
+            addBubbleItems(to: sm)
+            for it in sm.items where it.action == #selector(pickBubble(_:)) { it.state = it.tag == store.bubbleSize ? .on : .off }
+        }
+        m.addItem(sizeIt)
+        let cur = WallpaperApply.current
+        var wps = WinterWallpaper.allCases.enumerated().map { i, w in
+            let it = item(w.title, #selector(pickWallpaper(_:)), tag: i); it.state = w == cur ? .on : .off; return it
+        }
+        wps.append(.separator())
+        wps.append(item(Texts.wallpaperRestore, #selector(restoreWallpaper)))
+        m.addItem(sub(Texts.wallpaperMenu, wps))
+        if let f = friends, !f.dayOff, f.enabled, !f.list.isEmpty {
+            // 되던지기 (the last friend who threw, 10 minutes) and 눈덩이 던지기 ▸ friends
+            if let last = lastSnowball, Date().timeIntervalSince(last.at) < 600, let fr = f.friend(id: last.id) {
+                let back = item(Texts.throwBack(fr.shownName), #selector(throwFromMoonggeMenu(_:)))
+                back.representedObject = ThrowPick(id: fr.friendId, stage: stage)
+                back.isEnabled = f.canThrow(fr)
+                m.addItem(back)
+            }
+            m.addItem(sub(Texts.throwMenu, f.list.map { fr in
+                let it = item(fr.shownName, #selector(throwFromMoonggeMenu(_:)))
+                it.representedObject = ThrowPick(id: fr.friendId, stage: stage)
+                it.isEnabled = f.canThrow(fr)
+                return it
+            }))
+        }
+        let q = item(Texts.quoteMenu, #selector(showQuoteFromMoongge(_:)))
+        q.representedObject = stage
+        m.addItem(q)
+        m.addItem(.separator())
+        m.addItem(item(Texts.fullMenu, #selector(openFullMenu)))
+        return m
+    }
+
+    /// 소리 ▸ 소리 켜기 / 캐롤 틀기 ▸ (songs, 모두 차례로) / 캐롤 끄기
+    private func makeSoundMenu() -> NSMenu {
+        let m = NSMenu()
+        m.addItem(item(SoundConfig.onTitle, #selector(toggleSound)))
+        m.addItem(.separator())
+        let songs = NSMenu()
+        for (i, c) in SoundConfig.carols.enumerated() { songs.addItem(item(c.title, #selector(playCarol(_:)), tag: i)) }
+        songs.addItem(.separator())
+        songs.addItem(item(SoundConfig.allTitle, #selector(playCarol(_:)), tag: -1))
+        let si = NSMenuItem(title: SoundConfig.carolsTitle, action: nil, keyEquivalent: "")
+        si.submenu = songs
+        m.addItem(si)
+        m.addItem(item(SoundConfig.stopTitle, #selector(stopCarol)))
+        return m
+    }
+
+    private func refreshSoundMenu() {
+        let on = store.soundOn
+        for it in soundItem.submenu?.items ?? [] {
+            if it.action == #selector(toggleSound) { it.state = on ? .on : .off }
+            if let songs = it.submenu {
+                for s in songs.items where s.action == #selector(playCarol(_:)) {
+                    let id = s.tag < 0 ? SoundConfig.allId : SoundConfig.carols[s.tag].id
+                    s.state = sound.playing == id ? .on : .off
+                }
+            }
+        }
+        soundItem.title = on ? "\(SoundConfig.menu): 켬" : "\(SoundConfig.menu): 끔"
+    }
+
+    /// The first time sound goes on, say what will play (a quiet office).
+    private func askSoundOnce() -> Bool {
+        if store.soundAsked { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = SoundConfig.askTitle
+        a.informativeText = SoundConfig.askText
+        a.addButton(withTitle: SoundConfig.askOK)
+        a.addButton(withTitle: SoundConfig.askCancel)
+        guard a.runModal() == .alertFirstButtonReturn else { return false }
+        store.soundAsked = true
+        return true
+    }
+
+    @objc private func toggleSound() {
+        if store.soundOn {
+            store.soundOn = false
+        } else {
+            guard askSoundOnce() else { return }
+            store.soundOn = true
+        }
+        sound.on = store.soundOn
+        refreshMenu()
+    }
+
+    @objc private func playCarol(_ s: NSMenuItem) {
+        if !store.soundOn {
+            guard askSoundOnce() else { return }
+            store.soundOn = true
+            sound.on = true
+        }
+        sound.play(s.tag < 0 ? SoundConfig.allId : SoundConfig.carols[s.tag].id)
+        refreshMenu()
+    }
+
+    @objc private func stopCarol() {
+        sound.stopCarol()
+        refreshMenu()
+    }
+
+    /// Inside 크기 ▸: "말풍선 크기" 작게 · 보통 · 크게, and 말풍선 끄기.
+    private func addBubbleItems(to m: NSMenu) {
+        m.addItem(.separator())
+        let head = NSMenuItem(title: Texts.bubbleSizeMenu, action: nil, keyEquivalent: "")
+        head.isEnabled = false
+        m.addItem(head)
+        for (i, b) in Tuning.bubbleSizes.enumerated() { m.addItem(item(b.name, #selector(pickBubble(_:)), tag: i)) }
+        m.addItem(item(Texts.bubbleOffMenu, #selector(pickBubble(_:)), tag: Tuning.bubbleOff))
+    }
+
+    @objc private func pickBubble(_ s: NSMenuItem) {
+        store.bubbleSize = s.tag
+        Tuning.bubbleLevel = s.tag
+        refreshMenu()
+    }
+
+    final class ThrowPick: NSObject {
+        let id: String
+        weak var stage: ScreenStage?
+        init(id: String, stage: ScreenStage?) { self.id = id; self.stage = stage }
+    }
+
+    @objc private func throwFromMoonggeMenu(_ s: NSMenuItem) {
+        guard let p = s.representedObject as? ThrowPick else { return }
+        throwSnowball(to: p.id, from: p.stage)
+    }
+
+    /// Throw to a real friend: Moongge throws a ball off the screen once the
+    /// server took it; too soon or resting gets one short line.
+    func throwSnowball(to id: String, from stage: ScreenStage?) {
+        guard let f = friends, isWorkDay else { return }
+        let st = stage ?? mainStage
+        f.throwSnowball(to: id) { line in
+            if let line { st?.scene.say(line, seconds: 3) } else { st?.scene.throwAway() }
+        }
+    }
+
+    @objc private func buildNow(_ s: NSMenuItem) {
+        guard let m = (s.representedObject as? ScreenStage) ?? mainStage else { return }
+        let balls = s.tag == 0 ? Int.random(in: 2...3) : s.tag
+        if m.scene.buildInstantSnowman(balls: balls) { schedulePlaySave() }
+    }
+
+    @objc private func showQuote() { sayQuote(on: mainStage) }
+    @objc private func showQuoteFromMoongge(_ s: NSMenuItem) { sayQuote(on: (s.representedObject as? ScreenStage) ?? mainStage) }
+
+    /// 오늘의 한마디 for this part of the day, then how long the app was on today.
+    func sayQuote(on stage: ScreenStage?) {
+        guard let st = stage, !hidden else { return }
+        let now = Date()
+        let c = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let slot = Quotes.slot(minute: (c.hour ?? 12) * 60 + (c.minute ?? 0),
+                               workStart: store.workStartMinutes, offWork: store.offWorkMinutes)
+        st.scene.say(quotes.pick(slot), seconds: Tuning.quoteSeconds,
+                     then: Texts.onToday(seconds), nextSeconds: Tuning.quoteTimeSeconds)
+    }
+
+    /// The menu bar menu, opened from Moongge's menu.
+    @objc private func openFullMenu() {
+        DispatchQueue.main.async { [weak self] in self?.statusItem.button?.performClick(nil) }
+    }
+
     private lazy var snowmanPopup: NSMenu = {
         let m = makeDecorMenu()
         m.addItem(.separator())
@@ -433,7 +690,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         for it in workDaysItem.submenu?.items ?? [] { it.state = wd.contains(it.tag) ? .on : .off }
         let sz = store.sizeLevel
         sizeItem.title = "\(Texts.sizeMenu): \(Tuning.sizes[sz].name)"
-        for it in sizeItem.submenu?.items ?? [] { it.state = it.tag == sz ? .on : .off }
+        let bs = store.bubbleSize
+        for it in sizeItem.submenu?.items ?? [] {
+            if it.action == #selector(pickSize(_:)) { it.state = it.tag == sz ? .on : .off }
+            if it.action == #selector(pickBubble(_:)) { it.state = it.tag == bs ? .on : .off }
+        }
         countdownBigItem.state = store.countdownBig ? .on : .off
         workItem.state = store.workMode ? .on : .off
         windowTopsItem.state = store.windowTops ? .on : .off
@@ -450,14 +711,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             countdownItem.isHidden = true
         }
         statusItem.button?.appearsDisabled = !running || hidden
+        refreshSoundMenu()
         friends?.refreshMenu()
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(saveCard) { return snowmanUp }
         if menuItem.action == #selector(restoreWallpaper) { return WallpaperApply.hasOriginal }
+        if menuItem.action == #selector(stopCarol) { return sound.playing != nil }
+        if menuItem.action == #selector(throwFromMoonggeMenu(_:)) {
+            guard let p = menuItem.representedObject as? ThrowPick, let f = friends, let fr = f.friend(id: p.id) else { return false }
+            return f.canThrow(fr) && !f.dayOff
+        }
         if menuItem.action == #selector(clearPlay) { return stages.contains { !$0.scene.pieces.isEmpty } }
-        if menuItem.action == #selector(giveBall) { return !hidden && !asleep }
+        if menuItem.action == #selector(giveBall(_:)) || menuItem.action == #selector(buildNow(_:)) { return !hidden && !asleep }
         return true
     }
 
@@ -495,8 +762,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     // MARK: - v1.1 menu actions
 
-    @objc private func giveBall() {
-        guard let m = mainStage else { return }
+    @objc private func giveBall(_ sender: Any?) {
+        guard let m = ((sender as? NSMenuItem)?.representedObject as? ScreenStage) ?? mainStage else { return }
         if m.scene.dropBallFromMoongge() { schedulePlaySave() }
     }
 
@@ -550,7 +817,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     @objc private func restoreWallpaper() {
+        let moving = WallpaperApply.hasMovingOriginal
         if !WallpaperApply.restore() { mainStage?.scene.say(Texts.wallpaperFailed, seconds: 4) }
+        else if moving { mainStage?.scene.say(Texts.wallpaperMoving, seconds: 6) }
         refreshMenu()
     }
 
@@ -618,6 +887,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private func pieceMenu(_ stage: ScreenStage, _ id: Int, right: Bool) -> NSMenu? {
         guard let i = stage.scene.index(of: id) else { return nil }
         let pc = stage.scene.pieces[i]
+        if pc.isSnowman && !right { sound.ding() }
         let m = NSMenu()
         let act: (String, @escaping () -> Void) -> NSMenuItem = { title, f in
             let it = NSMenuItem(title: title, action: #selector(ClosureItem.run(_:)), keyEquivalent: "")
@@ -723,7 +993,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     // MARK: - Card
 
     @objc private func saveCard() {
-        let level = Tuning.snowmanLevel(seconds: seconds)
+        let level = offWorkLevel ?? Tuning.snowmanLevel(seconds: seconds)
         guard let img = Card.make(unit: 4, decor: store.decor, level: level, seconds: seconds) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.png]
@@ -764,6 +1034,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                     NSMenu.popUpContextMenu(m, with: e, for: v)
                 }
                 s.onPlayChanged = { [weak self] in self?.schedulePlaySave() }
+                s.onMoonggeRightClick = { [weak self, weak s] e, v in
+                    guard let self else { return }
+                    NSMenu.popUpContextMenu(self.moonggeMenu(for: s), with: e, for: v)
+                }
+                s.onQuote = { [weak self, weak s] in self?.sayQuote(on: s) }
                 if let saved = store.playPieces[String(id)] { s.scene.loadPieces(saved) }
                 s.setWorkMode(store.workMode)
                 keep.append(s)
@@ -809,6 +1084,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             frameTimer?.invalidate()
             frameTimer = nil
             stages.forEach { $0.hide() }
+            sound.stopCarol()     // 부장님 온다 / asleep: no music
         }
         refreshMenu()
     }
@@ -834,7 +1110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     // MARK: - Day, off-work, overtime
 
     private func snowmanRadius(_ s: ScreenStage) -> Int {
-        Tuning.snowmanRadius(level: Tuning.snowmanLevel(seconds: seconds), maxRadius: s.scene.maxSnowmanRadius)
+        Tuning.snowmanRadius(level: offWorkLevel ?? Tuning.snowmanLevel(seconds: seconds), maxRadius: s.scene.maxSnowmanRadius)
     }
 
     private func offWorkTime(on now: Date) -> Date {
@@ -852,7 +1128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return .left
     }
 
-    var snowmanLevelForFriends: Int { snowmanUp ? Tuning.snowmanLevel(seconds: seconds) : 0 }
+    var snowmanLevelForFriends: Int { snowmanUp ? (offWorkLevel ?? Tuning.snowmanLevel(seconds: seconds)) : 0 }
 
     /// Once a second. `advance: false` re-checks without counting a second
     /// (menu changes, waking up).
@@ -863,6 +1139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             day = today
             seconds = 0
             snowmanUp = false
+            offWorkLevel = nil
             greetedToday = false
             offWorkAt = nil
             nextOvertime = nil
@@ -884,6 +1161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         if !workDay && snowmanUp {
             // a day off: no off-work snowman, no overtime
             snowmanUp = false
+            offWorkLevel = nil
             offWorkAt = nil
             nextOvertime = nil
             stages.forEach { $0.scene.removeSnowman() }
@@ -892,6 +1170,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             let off = offWorkTime(on: now)
             if now >= off && !snowmanUp {
                 snowmanUp = true
+                offWorkLevel = Tuning.snowmanLevel(seconds: seconds)
                 offWorkAt = off
                 nextOvertime = off.addingTimeInterval(overtimeEvery)
                 if persists { store.save(seconds: seconds, day: day) }
@@ -904,6 +1183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
                 }
             } else if now < off && snowmanUp {
                 snowmanUp = false
+                offWorkLevel = nil
                 greetedToday = false
                 offWorkAt = nil
                 nextOvertime = nil
@@ -920,6 +1200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let mood = DayRules.mood(now: now, workStart: workStartTime(on: now), offWork: offWorkTime(on: now),
                                  offWorkAt: snowmanUp ? offWorkAt : nil, workDay: workDay, overtimeEvery: overtimeEvery)
         stages.forEach { $0.scene.mood = mood }
+        friends?.dayOff = !workDay
         // a day off: tell friends nothing (no new value is sent)
         friends?.update(state: workDay ? friendState : nil, snowman: snowmanLevelForFriends)
 
@@ -948,7 +1229,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         countdownLine = workDay ? text : Texts.holidayMenu
         let main = mainStage
         for s in stages {
-            s.scene.countdownText = store.countdownOn || !workDay ? text : nil
+            // the countdown switch also hides "오늘은 쉬는 날" (말풍선 끄기 too, in Overlay)
+            s.scene.countdownText = store.countdownOn ? text : nil
             s.scene.countdownPinned = pinned
             s.scene.countdownBig = big
             if let left, s === main {
@@ -977,6 +1259,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             }
         case .cheers(let n):
             m.hearts += n
+        case .snowball(let name, let id):
+            guard !hidden, isWorkDay else { return }
+            m.scene.incomingSnowball(from: name)
+            lastSnowball = (id, name, Date())
         case .menuChanged:
             refreshMenu()
         }
