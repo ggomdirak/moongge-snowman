@@ -799,6 +799,8 @@ extension SnowScene {
                                       vy: Double.random(in: 5...30, using: &rng), life: 0.4))
                 }
                 if !hit, s.x >= 0, s.x < Double(width) { deposit(Int(s.x)) }
+                // a real friend's snowball that missed: still say who threw it
+                if !hit, let name = s.sayName, let line = s.say { say(line, name: name, seconds: 4) }
                 shots.swapAt(i, shots.count - 1)
                 shots.removeLast()
                 continue

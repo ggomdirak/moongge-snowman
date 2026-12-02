@@ -7,6 +7,23 @@ import Foundation
 ///                                     throwing, breaking, blowing, melting,
 ///                                     chatting and saving; prints ok/BAD
 ///   --render-shot <play|play-break|play-clear|howto> --out <file.png>
+/// UserDefaults in memory only, for checks.
+final class MemoryDefaults: UserDefaults {
+    private var m: [String: Any] = [:]
+    override func object(forKey k: String) -> Any? { m[k] }
+    override func set(_ v: Any?, forKey k: String) { m[k] = v }
+    override func set(_ v: Int, forKey k: String) { m[k] = v }
+    override func set(_ v: Bool, forKey k: String) { m[k] = v }
+    override func set(_ v: Double, forKey k: String) { m[k] = v }
+    override func removeObject(forKey k: String) { m[k] = nil }
+    override func string(forKey k: String) -> String? { m[k] as? String }
+    override func integer(forKey k: String) -> Int { m[k] as? Int ?? 0 }
+    override func bool(forKey k: String) -> Bool { m[k] as? Bool ?? false }
+    override func double(forKey k: String) -> Double { m[k] as? Double ?? 0 }
+    override func array(forKey k: String) -> [Any]? { m[k] as? [Any] }
+    override func data(forKey k: String) -> Data? { m[k] as? Data }
+}
+
 enum PlayDev {
     static func run(_ args: [String]) -> Int32? {
         if args.contains("--play-check") { return check() }
@@ -336,9 +353,57 @@ enum PlayDev {
         ok(Tuning.bubblesOff && Tuning.showsTalk(Texts.greeting) && !Tuning.showsTalk("물 한 잔 마시고 와") && !Tuning.showsTalk(Texts.goHome),
            "말풍선 끄기: only the off-work greeting stays")
         Tuning.bubbleLevel = Tuning.defaultBubbleSize
+        offWorkSizeCheck(ok)
 
         print(bad == 0 ? "ok: \(n) checks" : "\(bad) of \(n) problems")
         return bad == 0 ? 0 : 1
+    }
+
+    /// A store kept in memory only (the checks write nothing to this Mac's settings).
+    static func memoryStore() -> Store {
+        let st = Store(defaults: MemoryDefaults())
+        st.workDays = Set(1...7)   // every day is a work day here
+        st.offWorkMinutes = 0      // off-work came already (00:00)
+        return st
+    }
+
+    /// The off-work snowman's size is fixed for the day: relaunching or
+    /// coming back from hiding does not grow it, friends get the same.
+    static func offWorkSizeCheck(_ ok: (Bool, String) -> Void) {
+        let st = memoryStore()
+        let a = AppDelegate(testOffWorkSeconds: nil, overtimeEvery: nil, friendsServer: "fake", store: st)
+        a.devSet(seconds: 5400)
+        a.devTick()
+        ok(a.devSnowmanUp && a.snowmanLevelForFriends == 1 && st.offWorkLevel(for: a.devDay) == 1,
+           "off-work after 1.5 hours on: size 1, kept for today")
+        a.devSet(seconds: 3 * 3600)
+        a.devTick()
+        ok(a.snowmanLevelForFriends == 1, "on after off-work: still size 1")
+        st.save(seconds: 6 * 3600, day: a.devDay)
+        let b = AppDelegate(testOffWorkSeconds: nil, overtimeEvery: nil, friendsServer: "fake", store: st)
+        b.devSet(seconds: st.seconds(for: b.devDay))
+        b.devTick()
+        ok(b.devSnowmanUp && b.snowmanLevelForFriends == 1, "after a relaunch (6 hours counted): still size 1, friends get 1")
+
+        let st2 = memoryStore()
+        let c = AppDelegate(testOffWorkSeconds: nil, overtimeEvery: nil, friendsServer: "fake", store: st2)
+        c.devSet(seconds: 5400, hidden: true)
+        c.devTick()
+        ok(!c.devSnowmanUp && st2.offWorkLevel(for: c.devDay) == 1, "hidden at off-work: no snowman yet, size 1 fixed")
+        c.devSet(seconds: 4 * 3600, hidden: false)
+        c.devTick()
+        ok(c.devSnowmanUp && c.snowmanLevelForFriends == 1, "back from hiding later: size 1, not 2")
+
+        let st3 = memoryStore()
+        st3.saveOffWorkLevel(3, day: "2000-01-01")
+        let d = AppDelegate(testOffWorkSeconds: nil, overtimeEvery: nil, friendsServer: "fake", store: st3)
+        d.devSet(seconds: 2 * 3600 + 60)
+        d.devTick()
+        ok(d.snowmanLevelForFriends == 2, "an old day's size is not used (2 hours on today: size 2)")
+        st3.offWorkMinutes = 24 * 60 - 1
+        d.devTick()
+        let late = Calendar.current.component(.hour, from: Date()) == 23 && Calendar.current.component(.minute, from: Date()) == 59
+        ok(late || (!d.devSnowmanUp && st3.offWorkLevel(for: d.devDay) == nil), "off-work moved later: the kept size is cleared")
     }
 
     // MARK: - Shots

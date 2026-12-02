@@ -115,3 +115,20 @@ struct Surface: Equatable {
     var x1: Double
     var y: Double
 }
+
+/// Friends' snowballs that arrived while hidden (부장님 온다): the newest
+/// `Tuning.heldSnowballsMax` are kept, only today's are shown on return.
+struct HeldSnowballs {
+    private(set) var items: [(name: String, id: String, day: String)] = []
+
+    mutating func add(name: String, id: String, day: String) {
+        items.append((name, id, day))
+        if items.count > Tuning.heldSnowballsMax { items.removeFirst(items.count - Tuning.heldSnowballsMax) }
+    }
+
+    /// Today's kept snowballs, oldest first; the list is empty after.
+    mutating func take(day: String) -> [(name: String, id: String)] {
+        defer { items = [] }
+        return items.filter { $0.day == day }.map { ($0.name, $0.id) }
+    }
+}

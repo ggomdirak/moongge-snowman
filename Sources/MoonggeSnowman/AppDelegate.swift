@@ -6,7 +6,8 @@ import ServiceManagement
 /// off-work time, snow amount, the snowman's dress and spot, the countdown
 /// switch, and how long the app was on today. The friends feature keeps its own few keys (see Friends.swift).
 struct Store {
-    private let d = UserDefaults.standard
+    private let d: UserDefaults
+    init(defaults: UserDefaults = .standard) { d = defaults }
     private enum Key {
         static let offWork = "offWorkMinutes"
         static let snow = "snowLevel"
@@ -28,6 +29,8 @@ struct Store {
         static let bubbleSize = "bubbleSize"
         static let sound = "soundOn"
         static let soundAsked = "soundAsked"
+        static let offLevel = "offWorkLevel"
+        static let offLevelDay = "offWorkLevelDate"
     }
 
     /// Start of work, minutes after midnight (dozing before it).
@@ -149,6 +152,23 @@ struct Store {
         d.set(day, forKey: Key.day)
         d.set(seconds, forKey: Key.seconds)
     }
+
+    /// Today's off-work snowman size step, kept once off-work came, so a
+    /// relaunch or coming back from hiding does not grow it.
+    func offWorkLevel(for day: String) -> Int? {
+        guard d.string(forKey: Key.offLevelDay) == day, let v = d.object(forKey: Key.offLevel) as? Int else { return nil }
+        return min(3, max(1, v))
+    }
+
+    func saveOffWorkLevel(_ level: Int?, day: String) {
+        if let level {
+            d.set(day, forKey: Key.offLevelDay)
+            d.set(level, forKey: Key.offLevel)
+        } else {
+            d.removeObject(forKey: Key.offLevelDay)
+            d.removeObject(forKey: Key.offLevel)
+        }
+    }
 }
 
 func dayKey(_ date: Date = Date()) -> String {
@@ -161,7 +181,7 @@ func clockText(_ minutes: Int) -> String {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
-    private let store = Store()
+    private let store: Store
     private var stages: [ScreenStage] = []
     private var statusItem: NSStatusItem!
     private let toggleItem = NSMenuItem()
@@ -218,6 +238,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// The last friend who threw a snowball (for "되던지기", 10 minutes).
     private var lastSnowball: (id: String, name: String, at: Date)?
     let sound = SoundPlayer()
+    /// The shortcuts got registered (false: no shortcut shown in any menu).
+    private var hideKeyOK = true
+    private var workKeyOK = true
+    /// Friends' snowballs that came while hidden (부장님 온다), shown on return.
+    private var heldSnowballs = HeldSnowballs()
     private let soundItem = NSMenuItem()
 
     /// Developer options: pretend off-work comes N seconds after launch,
@@ -228,8 +253,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private let overtimeEvery: Double
     private let daySpeed: Int
     private var persists: Bool { daySpeed == 1 }
+    /// The off-work size is kept only for the real off-work time.
+    private var keepsOffLevel: Bool { persists && testOffWorkAt == nil }
 
-    init(testOffWorkSeconds: Double?, overtimeEvery: Double?, daySpeed: Int? = nil, friendsServer: String?) {
+    init(testOffWorkSeconds: Double?, overtimeEvery: Double?, daySpeed: Int? = nil, friendsServer: String?, store: Store = Store()) {
+        self.store = store
         testOffWorkAt = testOffWorkSeconds.map { Date().addingTimeInterval($0) }
         self.overtimeEvery = overtimeEvery ?? Tuning.overtimeEvery
         self.daySpeed = max(1, daySpeed ?? 1)
@@ -248,9 +276,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         hotKey = HotKey()
         if hotKey?.add(HotKey.hide, action: { [weak self] in self?.toggleHidden() }) != true {
             hideItem.keyEquivalent = ""
+            hideKeyOK = false
         }
         if hotKey?.add(HotKey.work, action: { [weak self] in self?.toggleWorkMode() }) != true {
             workItem.keyEquivalent = ""
+            workKeyOK = false
         }
         applyWorkMode()
         applyWindowTops()
@@ -460,13 +490,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         m.addItem(buildNowItem(stage: stage))
         m.addItem(.separator())
         let work = item(Texts.workMode, #selector(toggleWorkMode))
-        work.keyEquivalent = HotKey.work.key
-        work.keyEquivalentModifierMask = [.control, .option, .command]
+        if workKeyOK {
+            work.keyEquivalent = HotKey.work.key
+            work.keyEquivalentModifierMask = [.control, .option, .command]
+        }
         work.state = store.workMode ? .on : .off
         m.addItem(work)
         let hide = item(hidden ? Texts.unhide : Texts.hide, #selector(toggleHidden))
-        hide.keyEquivalent = HotKey.hide.key
-        hide.keyEquivalentModifierMask = [.control, .option, .command]
+        if hideKeyOK {
+            hide.keyEquivalent = HotKey.hide.key
+            hide.keyEquivalentModifierMask = [.control, .option, .command]
+        }
         m.addItem(hide)
         m.addItem(.separator())
         func sub(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
@@ -736,6 +770,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc func toggleHidden() {
         hidden.toggle()
         applyState()
+        if !hidden { replayHeldSnowballs() }
+    }
+
+    /// Snowballs kept while hidden fly in one by one, a little apart.
+    private func replayHeldSnowballs() {
+        let balls = heldSnowballs.take(day: day)
+        for (i, b) in balls.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + Double(i) * Tuning.heldSnowballGap) { [weak self] in
+                guard let self, !self.hidden, !self.asleep, self.isWorkDay, let m = self.mainStage else { return }
+                m.scene.incomingSnowball(from: b.name)
+                self.lastSnowball = (b.id, b.name, Date())
+            }
+        }
     }
 
     @objc private func pickSnow(_ sender: NSMenuItem) {
@@ -1166,11 +1213,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             nextOvertime = nil
             stages.forEach { $0.scene.removeSnowman() }
         }
+        if workDay && now >= offWorkTime(on: now) {
+            // the size is fixed when off-work comes (hidden or not) and kept for the day
+            if offWorkLevel == nil {
+                let saved = keepsOffLevel ? store.offWorkLevel(for: day) : nil
+                let level = saved ?? Tuning.snowmanLevel(seconds: seconds)
+                offWorkLevel = level
+                if keepsOffLevel && saved == nil { store.saveOffWorkLevel(level, day: day) }
+            }
+        } else if offWorkLevel != nil {
+            offWorkLevel = nil
+            if keepsOffLevel { store.saveOffWorkLevel(nil, day: day) }
+        }
         if !hidden && !asleep && workDay {
             let off = offWorkTime(on: now)
             if now >= off && !snowmanUp {
                 snowmanUp = true
-                offWorkLevel = Tuning.snowmanLevel(seconds: seconds)
                 offWorkAt = off
                 nextOvertime = off.addingTimeInterval(overtimeEvery)
                 if persists { store.save(seconds: seconds, day: day) }
@@ -1250,6 +1308,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     // MARK: - Friends
 
     private func friendEvent(_ e: FriendEvent) {
+        if case .snowball(let name, let id) = e, hidden, isWorkDay {
+            // 부장님 온다: keep it (up to 10) and show it on return
+            heldSnowballs.add(name: name, id: id, day: day)
+            return
+        }
         guard let m = mainStage else { return }
         switch e {
         case .friendLeft(let name):
@@ -1305,3 +1368,19 @@ final class ClosureItem: NSObject {
     init(_ f: @escaping () -> Void) { self.f = f }
     @objc func run(_ sender: Any?) { f() }
 }
+
+#if DEVTOOLS
+/// Developer checks only: drive the day clock without windows.
+extension AppDelegate {
+    func devSet(seconds: Int? = nil, hidden: Bool? = nil, keysOK: Bool? = nil) {
+        if let seconds { self.seconds = seconds }
+        if let hidden { self.hidden = hidden }
+        if let keysOK { hideKeyOK = keysOK; workKeyOK = keysOK }
+    }
+    func devTick() { clockTick(advance: false) }
+    var devSnowmanUp: Bool { snowmanUp }
+    var devDay: String { day }
+    func devFriendEvent(_ e: FriendEvent) { friendEvent(e) }
+    var devHeld: HeldSnowballs { heldSnowballs }
+}
+#endif

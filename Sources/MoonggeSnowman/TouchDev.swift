@@ -185,6 +185,36 @@ enum TouchDev {
         s3.throwAway()
         PlayDev.run(s3, 3)
         ok(s3.shots.isEmpty, "Moongge's snowball to a friend flies off the screen")
+        // a friend's snowball that misses (Moongge walked off): it still says who threw it
+        let s4 = PlayDev.scene()
+        PlayDev.placeMoongge(s4, 30, 60)
+        PlayDev.run(s4, 0.3)
+        s4.incomingSnowball(from: "귤")
+        PlayDev.placeMoongge(s4, 200, 60)
+        var said4 = false, hit4 = false
+        for _ in 0..<(30 * 5) {
+            s4.step(dt: 1 / 30, cursor: nil)
+            if s4.blush > 1.2 { hit4 = true }
+            if s4.talkName == "귤" && s4.talkText == Texts.snowballFrom { said4 = true }
+        }
+        ok(!hit4 && said4 && s4.shots.isEmpty, "a friend's snowball that misses still says \"귤 \(Texts.snowballFrom)\"")
+
+        // snowballs that come while hidden (⌃⌥⌘B) are kept, newest 10, today only
+        let d = AppDelegate(testOffWorkSeconds: nil, overtimeEvery: nil, friendsServer: "fake", store: PlayDev.memoryStore())
+        d.devSet(hidden: true)
+        for i in 0..<12 { d.devFriendEvent(.snowball("친구\(i)", "id\(i)")) }
+        var held = d.devHeld
+        ok(held.items.count == Tuning.heldSnowballsMax && held.items.first?.name == "친구2" && held.items.last?.name == "친구11",
+           "hidden: 12 snowballs come, the newest 10 are kept")
+        let back = held.take(day: d.devDay)
+        ok(back.count == 10 && back.first?.id == "id2" && held.items.isEmpty, "on return: 10 fly in, oldest first, then the list is empty")
+        var old = HeldSnowballs()
+        old.add(name: "콩떡", id: "x", day: "2000-01-01")
+        ok(old.take(day: d.devDay).isEmpty, "a snowball kept from another day is not shown")
+        d.devSet(hidden: false)
+        d.devFriendEvent(.snowball("호빵", "y"))
+        ok(d.devHeld.items.count == Tuning.heldSnowballsMax && d.devHeld.items.last?.name == "친구11", "not hidden: nothing more is kept (it flies in right away)")
+
         let list = [Friend(friendId: "a", nickname: "눈송이", state: .working, snowman: 0)]
         let shown = Friends.knownSnowballs(["a", "zzz", "", "a"], in: list).map(\.shownName)
         ok(shown == ["눈송이", "눈송이"], "snowballs from ids not in the friend list are ignored")
@@ -205,6 +235,10 @@ enum TouchDev {
         ok(blow == [Texts.blowSnow, Texts.blowPlay], "후~ 치우기 ▸ 쌓인 눈 · 놀이 눈사람")
         let work = m.items.first { $0.title == Texts.workMode }
         ok(work?.keyEquivalent == "w" && work?.keyEquivalentModifierMask == [.control, .option, .command], "일할 때 모드 shows ⌃⌥⌘W")
+        d.devSet(keysOK: false)
+        let m2 = d.moonggeMenu(for: nil, info: "x")
+        let noKeys = m2.items.filter { $0.title == Texts.workMode || $0.title == Texts.hide }
+        ok(noKeys.count == 2 && noKeys.allSatisfy { $0.keyEquivalent.isEmpty }, "shortcuts not registered: Moongge's menu shows none (like the menu bar)")
         let wp = m.items.first { $0.title == Texts.wallpaperMenu }?.submenu?.items.filter { !$0.isSeparatorItem }.count ?? 0
         ok(wp == WinterWallpaper.allCases.count + 1, "겨울 배경화면 ▸ \(WinterWallpaper.allCases.count) pictures + 원래 배경화면으로")
     }

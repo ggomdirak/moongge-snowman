@@ -48,7 +48,7 @@ enum Texts {
     static let weekdayNames = [1: "일요일", 2: "월요일", 3: "화요일", 4: "수요일", 5: "목요일", 6: "금요일", 7: "토요일"]
     static let sizeMenu = "크기"
     static let bubbleSizeMenu = "말풍선 크기"
-    static let bubbleOffMenu = "말풍선 끄기 (퇴근 인사만)"
+    static let bubbleOffMenu = "말풍선 끄기 (퇴근 인사·큰 카운트다운은 남음)"
     static let countdownBigMenu = "퇴근 카운트다운 크게 보기(1시간 반 전부터 분으로)"
     /// "퇴근까지 89분" (the big countdown).
     static func countdownMinutes(_ secondsLeft: Int) -> String { "퇴근까지 \(max(1, (secondsLeft + 59) / 60))분" }
@@ -469,6 +469,9 @@ enum Tuning {
     /// at most this many shown from one look at the list.
     static let snowballGap = 60.0
     static let snowballsShown = 3
+    /// Snowballs kept while hidden (부장님 온다), and the gap between them on return.
+    static let heldSnowballsMax = 10
+    static let heldSnowballGap = 1.6
 
     /// Read window positions (for window tops) this often, seconds.
     static let windowTopsEvery = 0.35
