@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>퇴근 눈사람 — 맥 화면에 눈이 오고, 퇴근하면 눈사람이 서요 | 꼼디락</title>
+<meta name="description" content="내 맥 화면 한구석에서 뭉게가 눈을 내리고, 낮엔 눈을 굴려 놀고, 퇴근 시각에 눈사람이 서는 무료 장난감 앱. 권한 0개, macOS 13 이상.">
+<meta name="theme-color" content="#1F2B37">
+<meta property="og:title" content="퇴근 눈사람 — 꼼디락">
+<meta property="og:description" content="퇴근하면 내 맥에 눈사람이 생겨요. 권한 0개 · 무료 · macOS 13+">
+<meta property="og:image" content="assets/img/feat-card.png">
+<link rel="icon" type="image/png" href="assets/img/icon-64.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!-- 픽셀 뭉게 (BRAND 2-1 모양, office-screen moongge 격자 18x18을 코드로 그림) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="moongge" viewBox="0 0 18 18" shape-rendering="crispEdges">
+    <g fill="#CFE3F7"><rect x="9" y="0" width="6" height="2"/><rect x="3" y="2" width="12" height="3"/><rect x="1" y="5" width="16" height="2"/><rect x="0" y="7" width="18" height="6"/><rect x="1" y="13" width="16" height="2"/></g>
+    <g fill="#2B3A4A"><rect x="5" y="8" width="2" height="2"/><rect x="11" y="8" width="2" height="2"/></g>
+    <g fill="#F4B6C2"><rect x="3" y="11" width="2" height="1"/><rect x="13" y="11" width="2" height="1"/></g>
+    <g fill="#A9C8EA"><rect x="5" y="15" width="2" height="3"/><rect x="11" y="15" width="2" height="3"/></g>
+  </symbol>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand-app" href="#top"><img class="px" src="assets/img/icon-64.png" alt=""><span>퇴근 눈사람</span></a>
+    <nav class="nav" aria-label="이 페이지">
+      <a href="#install">설치</a>
+      <a href="#make">직접 만들기</a>
+      <a href="#day">하루</a>
+      <a href="#features">기능</a>
+      <a href="#friends">친구</a>
+      <a href="#menu">메뉴</a>
+      <a href="#help">막혔을 때</a>
+      <a href="#remove">지우기</a>
+    </nav>
+    <a class="sig" href="https://instagram.com/ggomdirak" aria-label="꼼디락 인스타그램">
+      <span class="pill">PLAY</span>
+      <svg class="mg" aria-hidden="true"><use href="#moongge"/></svg>
+      <span class="word">꼼디락</span>
+    </a>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- 맨 위 -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="pill">PLAY</span>
+      <h1>퇴근하면 내 맥에<br><span class="hl">눈사람이 생겨요</span></h1>
+      <p class="lead">화면 한구석에서 뭉게가 하루 종일 눈을 내려요. 낮에는 쌓인 눈을 굴려 내 눈사람을 만들고 놀고, 퇴근 시각엔 켜 둔 시간만큼 자란 눈덩이가 굴러 오늘의 퇴근 눈사람이 돼요.</p>
+      <p class="gets"><b>권한 0개</b> · <b>무료</b> · <b>macOS 13+</b> (Apple Silicon · Intel)</p>
+      <div class="cta">
+        <a class="btn btn-main" href="https://github.com/ggomdirak/moongge-snowman/releases/latest">맥에서 받기 <small>v1.1.0 · dmg</small></a>
+        <a class="btn btn-line" href="#install">설치 방법</a>
+      </div>
+      <p class="note">휴대폰이 아니라 맥에서 받아 주세요. 회사 맥에는 설치하지 않는 걸 권해요.</p>
+      <ul class="tags" aria-label="특징">
+        <li class="on">메뉴 막대 앱</li>
+        <li>권한 요청 없음</li>
+        <li>창 위치만 읽어요, 이름·내용은 안 읽어요</li>
+        <li>친구 기능 켜기 전엔 인터넷 안 씀</li>
+        <li>⌃⌥⌘B 한 번에 숨기</li>
+      </ul>
+    </div>
+    <figure style="margin:0">
+      <div class="shot-frame">
+        <video class="px" autoplay muted loop playsinline poster="assets/img/day-3-snowman.png" aria-label="퇴근 시각 18:00이 되자 눈덩이가 굴러 와 눈사람이 서고, 뭉게가 '오늘도 수고했어'라고 말하는 장면">
+          <source src="assets/video/hero-offwork.webm" type="video/webm">
+          <source src="assets/video/hero-offwork.mp4" type="video/mp4">
+        </video>
+      </div>
+      <figcaption class="cap">앱이 직접 그린 데모 장면이에요. 실제 바탕화면이 아니에요.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 설치 -->
+<section class="block" id="install">
+  <div class="wrap">
+    <p class="eyebrow">INSTALL</p>
+    <h2>설치는 네 단계예요</h2>
+    <p class="sub">애플 개발자 서명(유료)을 하지 않은 무료 앱이라, 처음 한 번만 "그래도 열기"가 필요해요. 경고 없이 쓰고 싶으면 아래 <a href="#make">직접 만들기</a>로 설치해요.</p>
+    <ol class="steps">
+      <li class="step">
+        <h3>받기</h3>
+        <p><a href="https://github.com/ggomdirak/moongge-snowman/releases/latest">Releases</a>에서 <code>MoonggeSnowman-v1.1.0.dmg</code>를 받아요. 맥에서 받아 주세요.</p>
+        <details class="why"><summary>파일 확인값(SHA-256)</summary><p style="margin-top:6px">Releases 페이지에 dmg와 함께 올린 <code>.sha256</code> 파일과 비교해요. 터미널: <code>shasum -a 256 ~/Downloads/MoonggeSnowman-v1.1.0.dmg</code></p></details>
+      </li>
+      <li class="step">
+        <h3>끌어 놓기</h3>
+        <p>받은 dmg를 더블클릭해서 열어요.</p>
+        <p>창 안의 뭉게 앱을 옆의 <b>응용 프로그램</b> 폴더로 끌어다 놓아요.</p>
+        <div class="dnd" aria-hidden="true"><span class="app"><img src="assets/img/icon-64.png" alt=""></span><span class="arr">→</span><span class="fold">응용 프로그램</span></div>
+      </li>
+      <li class="step">
+        <h3>그래도 열기</h3>
+        <p>처음 열 때만 해요. 맥 버전에 따라 달라요.</p>
+        <div class="os"><span class="lab">macOS 15 이상</span>앱을 더블클릭 → 경고에서 "완료" → <span class="path">시스템 설정 › 개인정보 보호 및 보안</span> 아래쪽 <b>그래도 열기</b> → 암호. 이 버튼은 열기를 시도한 뒤 한 시간쯤만 보여요.</div>
+        <div class="os"><span class="lab">macOS 13~14</span>앱을 <b>우클릭(control-클릭) › 열기</b> → 뜨는 창에서 한 번 더 <b>열기</b></div>
+      </li>
+      <li class="step">
+        <h3>뭉게 확인</h3>
+        <p>뭉게가 메뉴 막대 아래로 내려와 인사하면 끝이에요. 화면 맨 위 오른쪽에 작은 뭉게 아이콘이 생겨요(독에는 안 생겨요).</p>
+        <img class="px" src="assets/img/day-1-arrive.png" alt="메뉴 막대에 뭉게 아이콘이 있고, 뭉게가 내려와 '안녕 같이 있자'라고 인사하는 장면" loading="lazy">
+      </li>
+    </ol>
+
+    <div class="callout">
+      <div class="ic" aria-hidden="true">!</div>
+      <div>
+        <h3>"손상되었기 때문에 열 수 없습니다"가 뜨거나, 경고가 계속 떠요</h3>
+        <p>앱이 망가진 게 아니라, 인터넷에서 받은 서명 없는 앱이라 맥이 막은 거예요. 먼저 앱을 응용 프로그램 폴더로 옮긴 뒤 3단계를 다시 해 보세요. 그래도 안 되면 <b>터미널</b>에 아래 한 줄을 붙여 넣고 return을 누른 다음 앱을 다시 열어요. 이 앱을 믿을 수 있을 때만 하세요.</p>
+        <div class="code"><code id="xattr">xattr -dr com.apple.quarantine /Applications/MoonggeSnowman.app</code><button class="copy" type="button" data-copy="xattr">복사</button></div>
+        <details class="why"><summary>왜 경고가 뜨나요?</summary><p style="margin:6px 0 0">애플에 돈을 내고 받는 개발자 서명을 하지 않아서, 맥이 "누가 만들었는지 확인할 수 없다"고 알려 주는 거예요. 소스 코드는 Releases의 소스 zip에 있어요. 불안하면 <a href="#make">직접 만들어 설치하기</a>를 쓰면 이 경고가 아예 안 떠요.</p></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 직접 만들기 -->
+<section class="block" id="make">
+  <div class="wrap">
+    <p class="eyebrow">BUILD IT YOURSELF</p>
+    <h2>클로드 코드·코덱스로 직접 만들기</h2>
+    <p class="sub">완성 앱 대신 소스 코드를 받아 내 맥에서 직접 만들어 설치해요. AI 코딩 도구에 프롬프트 하나만 붙여 넣으면 대부분 알아서 해 줘요. 직접 만든 앱은 인터넷에서 받은 표시가 붙지 않아서 "그래도 열기"가 필요 없어요.</p>
+    <div class="make">
+      <div class="need">
+        <h3>필요한 것</h3>
+        <ul class="checks">
+          <li><b>macOS 13 이상</b> · Apple Silicon과 Intel 모두</li>
+          <li><b>명령어 개발자 도구</b>(Command Line Tools). Xcode는 필요 없어요. 없으면 설치 도중 안내가 나와요. 미리 하려면 <code>xcode-select --install</code></li>
+          <li><b>Claude Code</b>(데스크톱 앱의 Code 탭이나 터미널) 또는 <b>Codex</b>. 터미널을 쓸 줄 알면 없어도 돼요</li>
+          <li><a href="https://github.com/ggomdirak/moongge-snowman/releases/latest">Releases</a>의 <code>MoonggeSnowman-source-v1.1.0.zip</code>. 다운로드 폴더에 그대로 두세요</li>
+        </ul>
+        <h3 style="margin-top:22px">install.sh가 하는 일</h3>
+        <ol class="howto small">
+          <li>앱을 만들 도구(<code>swiftc</code>)가 있는지 봐요. 없으면 안내만 하고 끝나요(대신 설치하지 않아요)</li>
+          <li>이 맥의 칩에 맞는 앱을 만들어요. 1~2분쯤 걸려요</li>
+          <li>내 계정의 응용 프로그램 폴더(<code>~/Applications</code>)에 넣어요</li>
+          <li>앱을 켜요</li>
+        </ol>
+        <p class="fine">sudo와 관리자 암호를 쓰지 않고, 설치하는 동안 인터넷을 쓰지 않아요. 친구 기능을 아예 빼고 싶으면 <code>install.sh</code> 맨 위를 <code>FRIENDS_SERVER=""</code>로 비우고 설치해요. 그러면 앱은 네트워크를 전혀 쓰지 않아요.</p>
+      </div>
+      <div class="ask">
+        <h3>AI에게 이렇게 부탁해요</h3>
+        <p class="muted" style="margin:0 0 4px;font-size:14.5px">Claude Code나 Codex를 열고 그대로 붙여 넣어요.</p>
+        <div class="code multi"><code id="prompt">다운로드 폴더에 있는 MoonggeSnowman-source-v1.1.0.zip으로 "퇴근 눈사람" 앱을 내 맥에 설치해 줘.
+1. zip을 풀어 줘. 이미 풀린 폴더가 있으면 그걸 써.
+2. 실행하기 전에 install.sh를 읽고, 무엇을 하는지 두세 줄로 먼저 알려 줘.
+3. install.sh를 실행해 줘. swiftc가 없다고 나오면 내가 "명령어 개발자 도구" 설치 창에서 설치를 끝낼 때까지 기다렸다가 다시 실행해 줘.
+4. sudo는 쓰지 말고, 인터넷에서 다른 것을 받지 말고, 이 폴더와 ~/Applications 밖은 바꾸지 마.
+5. 오류가 나면 원인을 짧게 알려 주고 고칠 수 있으면 고쳐서 끝까지 해 줘.
+6. 끝나면 메뉴 막대에 뭉게 아이콘이 생겼는지 확인하고, 노는 법을 세 줄로 알려 줘.</code><button class="copy" type="button" data-copy="prompt">복사</button></div>
+        <p class="fine">파일 이름의 버전이 다르면 프롬프트의 <code>1.1.0</code>을 받은 숫자로 바꿔 주세요.</p>
+        <div class="tools2">
+          <div><span class="lab">Claude Code</span>명령을 실행하기 전에 물어보면, 내용을 읽고 허락해 주세요.</div>
+          <div><span class="lab">Codex</span>작업 폴더를 다운로드 폴더로 열고, 명령 실행 전에 승인받는 설정으로 써 주세요.</div>
+        </div>
+        <h3 style="margin-top:22px">직접 하기 (터미널)</h3>
+        <div class="code multi"><code id="manual">cd ~/Downloads
+unzip MoonggeSnowman-source-v1.1.0.zip
+cd MoonggeSnowman-source-v1.1.0
+./install.sh</code><button class="copy" type="button" data-copy="manual">복사</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 하루 흐름 -->
+<section class="block" id="day">
+  <div class="wrap">
+    <p class="eyebrow">A DAY</p>
+    <h2>하루는 이렇게 흘러가요</h2>
+    <p class="sub">뭉게의 기분이 하루를 따라 네 번 바뀌어요. 날짜가 바뀌면 새로 시작하고, 퇴근 눈사람 크기는 화면 내용이 아니라 오늘 앱을 켜 둔 시간으로만 정해져요.</p>
+    <ol class="day">
+      <li>
+        <div class="pic"><img class="px" src="assets/img/v11-mood-sleepy.png" alt="출근 전: 뭉게가 눈을 감고 Z를 띄우며 조는 장면" loading="lazy"></div>
+        <div class="txt"><time>출근</time><h3>꾸벅꾸벅 졸기</h3><p>출근 시각 전과 출근 뒤 10분 동안은 뭉게가 졸아요. 출근 시각은 처음엔 09:00.</p></div>
+      </li>
+      <li>
+        <div class="pic"><img class="px" src="assets/img/v11-mood-working.png" alt="근무 중: 뭉게가 작은 노트북을 두드리는 장면" loading="lazy"></div>
+        <div class="txt"><time>근무 중</time><h3>열일하는 척</h3><p>작은 노트북을 두드려요. 눈은 화면 맨 아래와 창 윗면에 쌓여요.</p></div>
+      </li>
+      <li>
+        <div class="pic"><img class="px" src="assets/img/v11-day-play.png" alt="낮: 쌓아 만든 놀이 눈사람들이 수다 떠는 장면" loading="lazy"></div>
+        <div class="txt"><time>낮</time><h3>눈 굴리며 놀기</h3><p>쌓인 눈으로 눈덩이를 굴리고 쌓아 내 눈사람을 만들어요.</p></div>
+      </li>
+      <li>
+        <div class="pic"><img class="px" src="assets/img/feat-ball.png" style="object-position:100% 50%" alt="퇴근 전: 바닥 오른쪽에 눈덩이가 커져 있는 장면" loading="lazy"></div>
+        <div class="txt"><time>퇴근 전</time><h3>눈덩이가 자라요</h3><p>켜 둔 시간만큼 바닥의 눈덩이가 커져요. 뭉게에 커서를 올리면 "퇴근까지 ○시간 ○분".</p></div>
+      </li>
+      <li>
+        <div class="pic"><img class="px" src="assets/img/day-3-snowman.png" alt="퇴근: 눈사람이 서고 뭉게가 '오늘도 수고했어'라고 말하는 장면" loading="lazy"></div>
+        <div class="txt"><time>18:00</time><h3>퇴근 눈사람</h3><p>눈덩이가 굴러 와 서요. 크기는 3단계(2시간 미만 · 5시간 미만 · 그 이상).</p></div>
+      </li>
+      <li>
+        <div class="pic"><img class="px" src="assets/img/v11-mood-cheer.png" alt="퇴근 인사: 뭉게가 브이를 하고, 놀이 눈사람이 손을 흔드는 장면" loading="lazy"></div>
+        <div class="txt"><time>퇴근 인사</time><h3>브이, 폴짝폴짝</h3><p>뭉게가 브이 하며 뛰고, 놀이 눈사람들이 퇴근 눈사람 쪽으로 손을 흔들어요.</p></div>
+      </li>
+      <li>
+        <div class="pic"><img class="px" src="assets/img/v11-mood-angry.png" alt="야근: 화난 뭉게가 '집에 가라고!!'라고 말하고 눈사람이 하품하는 장면" loading="lazy"></div>
+        <div class="txt"><time>야근</time><h3>점점 화나요</h3><p>30분마다 눈사람이 하품하고 뭉게가 "집에 가". 30분·1시간·1시간 반마다 더 화나요(눈썹 → 빨간 볼과 김 → 부들부들).</p></div>
+      </li>
+      <li>
+        <div class="pic"><img class="px" src="assets/img/v11-holiday.png" alt="쉬는 날: 뭉게 위에 '오늘은 쉬는 날' 말풍선" loading="lazy"></div>
+        <div class="txt"><time>쉬는 날</time><h3>"오늘은 쉬는 날"</h3><p>근무 요일이 아닌 날(처음엔 토·일)엔 눈이 살살만 오고, 퇴근 눈사람·야근이 없어요. 친구에게 상태도 안 보내요.</p></div>
+      </li>
+    </ol>
+    <p class="fine muted">퇴근 시각은 처음엔 18:00이고 16:00~21:00 사이로, 출근 시각과 근무 요일도 메뉴에서 바꿔요. 모든 그림은 앱이 그린 장면이에요.</p>
+  </div>
+</section>
+
+<!-- 기능 -->
+<section class="block" id="features">
+  <div class="wrap">
+    <p class="eyebrow">FEATURES</p>
+    <h2>이렇게 놀아요</h2>
+    <p class="sub">평소에는 클릭이 뭉게와 눈을 그대로 지나 아래 창으로 가요. 뭉게·눈덩이·눈사람 위에 커서가 있을 때, option을 누른 채 눈 위에 있을 때만 앱이 클릭을 받아요.</p>
+
+    <h3 class="group"><span>01</span>뭉게와 눈으로 놀기</h3>
+    <div class="feats">
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/feat-poke.png" style="object-position:50% 20%" alt="뭉게를 누르자 볼이 빨개지며 눈을 쏟는 장면" loading="lazy"></div>
+        <div class="body"><h3>콕 누르면 펑펑</h3><p>뭉게를 누르면 볼이 빨개지며 눈을 한꺼번에 쏟아요. 누른 채 끌면 옮겨져요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v12-moongge-menu.png" style="object-position:20% 20%" alt="뭉게를 오른쪽 클릭하자 '퇴근까지 3시간 18분', 눈덩이 하나 줘, 눈사람 바로 세우기 같은 메뉴가 뜬 장면" loading="lazy"></div>
+        <div class="body"><h3>뭉게 오른쪽 클릭</h3><p>뭉게를 <b>오른쪽 클릭</b>(트랙패드는 두 손가락 클릭, 또는 control-클릭)하면 자주 쓰는 메뉴가 바로 떠요. 눈덩이, <b>눈사람 바로 세우기</b>(두 칸·세 칸·아무거나), 일할 때 모드, 부장님 온다, 눈 양, 후~ 치우기, 크기, 배경화면, 오늘의 한마디, 전체 메뉴까지.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v12-pet.png" style="object-position:75% 50%" alt="커서로 문지르자 뭉게가 눈을 감고 하트를 띄우며 '히히 좋아'라고 말하는 장면" loading="lazy"></div>
+        <div class="body"><h3>쓰다듬기 · 연타</h3><p>누르지 말고 커서로 뭉게 위를 <b>좌우로 문지르면</b> 눈 감고 좋아하며 하트가 떠요. <b>빠르게 3번</b> 누르면 "간지러워", <b>5번</b>이면 삐져서 3초 등 돌리기, <b>10번</b>이면 눈보라!</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v12-quote.png" style="object-position:30% 50%" alt="뭉게가 '물 한 잔 마시고 와'라고 말하는 장면" loading="lazy"></div>
+        <div class="body"><h3>더블클릭, 오늘의 한마디</h3><p>뭉게를 <b>두 번 누르면</b> 시간대에 맞는 한마디("점심 메뉴는 정했어?", "어깨 한 번 돌려" 같은 말 30개)와 오늘 함께한 시간을 말해 줘요. 같은 말은 연달아 안 해요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-ball.png" style="object-position:70% 70%" alt="쌓인 눈 위에서 커진 눈덩이" loading="lazy"></div>
+        <div class="body"><h3>눈덩이 만들고 굴리기</h3>
+          <ol><li>뭉게를 <b>0.5초 길게 누르면</b> 눈덩이를 하나 떨어뜨려요</li><li>눈덩이를 누른 채 쌓인 눈 위로 굴려요</li><li>지나간 자리 눈을 먹고 커져요(눈이 없으면 안 커져요)</li></ol></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-stack.png" style="object-position:60% 50%" alt="눈덩이 두 개를 쌓아 모자 쓴 눈사람이 된 장면" loading="lazy"></div>
+        <div class="body"><h3>쌓아서 내 눈사람</h3>
+          <ol><li>눈덩이를 다른 눈덩이 위에 올려요</li><li>두 칸, 한 번 더 올리면 세 칸 눈사람</li><li>합쳐질 때마다 꾸밈이 하나씩 생겨요</li></ol></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-break.png" style="object-position:30% 50%" alt="눈사람이 부서져 눈이 흩어지고 뭉게가 '앗 부서졌다'라고 말하는 장면" loading="lazy"></div>
+        <div class="body"><h3>던지면 부서져요</h3><p>눈덩이·눈사람을 휙 끌다가 놓으면 날아가요. 화면 끝에 세게 맞거나 높이 들었다 놓으면 부서져서 눈이 다시 쌓여요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-decor.png" style="object-position:40% 50%" alt="모자·목도리를 한 놀이 눈사람과 귀마개 눈사람이 '아직 멀었어'라고 수다 떠는 장면" loading="lazy"></div>
+        <div class="body"><h3>꾸미기·시키기·눈싸움</h3><p>내 눈사람을 누르면(또는 오른쪽 클릭) 모자·목도리·표정·팔·장갑·단추, <b>아무거나 꾸며 줘</b>, 손 흔들기·깡충·두리번·춤추기, <b>눈싸움 하기</b>를 골라요. 가까이 선 눈사람끼리 수다도 떨어요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-visit.png" style="object-position:60% 50%" alt="친구의 눈사람이 놀러 와 '눈송이 퇴근했어 안녕!'이라고 말하는 장면" loading="lazy"></div>
+        <div class="body"><h3>친구 눈사람이 놀러 와요</h3><p>친구 기능을 켜면, 친구가 퇴근할 때 그 친구의 눈사람이 내 화면에 잠깐 들러 인사해요. 닉네임은 예시예요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v12-visit-fight.png" style="object-position:40% 70%" alt="놀러 온 친구 눈사람이 눈덩이를 맞고 '앗 차가워'라고 말하는 장면" loading="lazy"></div>
+        <div class="body"><h3>놀러 온 친구와 눈싸움</h3><p>놀러 온 친구 눈사람에게 눈덩이를 던져 맞히면 받아쳐요. 세 번 맞히면(또는 한동안 안 던지면) "나 집에 간다~" 하고 돌아가요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-clear.png" style="object-position:20% 50%" alt="뭉게가 후~ 불어 쌓인 눈을 날려 보내는 장면" loading="lazy"></div>
+        <div class="body"><h3>후~ 치우기</h3><p>메뉴 › <b>쌓인 눈 치우기</b> / <b>놀이 눈사람 치우기</b>(오른쪽 클릭 메뉴는 <b>후~ 치우기</b>): 뭉게가 후~ 불어 날려 보내요. 퇴근 눈사람은 안 날아가요. 마우스로 눈 위를 지나가기만 해도 쓸려요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/feat-doodle.png" style="object-position:50% 100%" alt="쌓인 눈 위에 '퇴근하고 싶다'라고 낙서한 장면" loading="lazy"></div>
+        <div class="body"><h3>눈 위에 낙서</h3><p><kbd>⌥</kbd> option 키를 먼저 누른 채 쌓인 눈 위를 끌어요. 눈이 쌓인 곳에만 써져요.</p></div>
+      </article>
+    </div>
+
+    <h3 class="group"><span>02</span>일하면서 같이 두기</h3>
+    <div class="feats">
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/feat-hide.png" style="object-position:50% 25%" alt="⌃⌥⌘B 키 그림과 함께 뭉게가 사라지는 장면" loading="lazy"></div>
+        <div class="body"><h3>부장님 온다</h3><p><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>B</kbd>로 뭉게와 눈이 한 번에 숨어요. 한 번 더 누르면 돌아와요. 발표·화면 공유 전에 꼭 써 주세요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic keys" role="img" aria-label="설명용 그림: 일할 때 모드 단축키 control option command W">
+          <div class="keyrow"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>W</kbd></div>
+          <div class="layers"><span class="front">일하는 창</span><span class="back"><svg class="mg" aria-hidden="true"><use href="#moongge"/></svg>바탕화면</span></div>
+        </div>
+        <div class="body"><h3>일할 때 모드</h3><p>눈·눈사람·뭉게가 모든 창 뒤(바탕화면)로 가서 일하는 창 앞이 깨끗해요. 한 번 더 누르면 앞으로 와요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-windowtops.png" style="object-position:60% 50%" alt="창 윗면에 눈이 소복이 쌓이고 뭉게가 창 위에 앉은 장면" loading="lazy"></div>
+        <div class="body"><h3>창 위에도 쌓기</h3><p>창 윗면에 눈이 쌓여요. 창을 좌우로 흔들거나 닫으면 우수수 떨어져요. <b>창 위치만 읽어요, 이름·내용은 안 읽어요.</b> 메뉴에서 끄면 위치도 안 읽어요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic wp">
+          <img src="assets/img/wp-day-village.png" alt="겨울 배경화면: 낮의 눈 마을" loading="lazy">
+          <img src="assets/img/wp-dusk-field.png" alt="겨울 배경화면: 분홍 노을의 눈 들판" loading="lazy">
+          <img src="assets/img/wp-night-town.png" alt="겨울 배경화면: 밤의 눈 내리는 동네" loading="lazy">
+          <span class="back-to">원래 배경화면으로</span>
+        </div>
+        <div class="body"><h3>겨울 배경화면 10장</h3><p>메뉴 › <b>겨울 배경화면</b>에서 꼼디락이 그린 픽셀 배경 10장 중 골라요. 어딘가에 작은 뭉게가 숨어 있어요. 지금 보고 있는 데스크톱(Space)만 바뀌고, <b>원래 배경화면으로</b>를 누르면 바꾸기 직전 배경으로 돌아가요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic wp">
+          <img src="assets/img/wp-office-window.png" alt="겨울 배경화면: 사무실 창밖으로 눈 오는 밤 도시" loading="lazy">
+          <img src="assets/img/wp-food-cart.png" alt="겨울 배경화면: 퇴근길 포장마차 불빛" loading="lazy">
+          <img src="assets/img/wp-hanok-alley.png" alt="겨울 배경화면: 눈 덮인 한옥 골목" loading="lazy">
+          <span class="back-to">출근길 정류장 · 겨울 바다 · 밤 스키장 리프트 · 코코아 창가</span>
+        </div>
+        <div class="body"><h3>새 배경 7장</h3><p>눈 오는 출근길 정류장, 사무실 창밖 눈, 퇴근길 포장마차 불빛, 눈 덮인 한옥 골목, 겨울 바다, 밤 스키장 리프트, 코코아 창가. 16:10·16:9 화면 모두 그 화면 크기로 그려요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-countdown-big.png" style="object-position:30% 50%" alt="뭉게 위에 큰 글씨로 '퇴근까지 89분'이 뜬 장면" loading="lazy"></div>
+        <div class="body"><h3>큰 카운트다운</h3><p>메뉴 › <b>퇴근 카운트다운 크게 보기</b>를 켜면 퇴근 1시간 반 전부터 "퇴근까지 89분"처럼 분으로, 크게, 늘 떠 있어요. 보통은 뭉게에 커서를 올리면 작게 떠요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v11-size.png" style="object-fit:contain;background:#E3DCCD" alt="왼쪽은 작게, 오른쪽은 크게로 바꾼 뭉게와 눈사람" loading="lazy"></div>
+        <div class="body"><h3>크기 작게·보통·크게</h3><p>메뉴 › <b>크기</b>. 뭉게·눈·눈사람·말풍선이 함께 커지고 작아져요. 그림 왼쪽이 작게, 오른쪽이 크게예요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/v12-bubble-small.png" style="object-position:20% 30%" alt="말풍선 크기를 작게로 한 뭉게와 놀이 눈사람의 말풍선" loading="lazy"></div>
+        <div class="body"><h3>말풍선 크기 · 끄기</h3><p>메뉴 › 크기 › <b>말풍선 크기</b>: 작게 · 보통(처음) · 크게. <b>말풍선 끄기</b>를 고르면 카운트다운·한마디·수다 말풍선이 한 번에 꺼져요. 퇴근 인사와 큰 카운트다운은 남아요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic keys" role="img" aria-label="설명용 그림: 소리 켜기, 캐롤 틀기">
+          <div class="clockrow"><span><small>소리</small>처음엔 끔</span><span><small>캐롤</small>오르골</span></div>
+        </div>
+        <div class="body"><h3>소리 (처음엔 꺼짐)</h3><p>메뉴 › 소리 › <b>소리 켜기</b>. 다 만든 놀이 눈사람을 누르면 '띵', <b>캐롤 틀기</b>에서 고른 캐롤(징글벨 · Deck the Halls · We Wish You a Merry Christmas, 오르골 연주)이 반복돼요. <kbd>⌃⌥⌘B</kbd>로 숨기면 멈춰요. 소리는 앱이 직접 만들어 인터넷을 안 써요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic keys" role="img" aria-label="설명용 그림: 출근 09:00, 퇴근 18:00, 근무 요일 월~금">
+          <div class="clockrow"><span><small>출근</small>09:00</span><span><small>퇴근</small>18:00</span></div>
+          <div class="week"><i>월</i><i>화</i><i>수</i><i>목</i><i>금</i><i class="off">토</i><i class="off">일</i></div>
+        </div>
+        <div class="body"><h3>출근 시각·근무 요일</h3><p>메뉴 › <b>출근 시각</b>, <b>근무 요일</b>, <b>퇴근 시각</b>(16:00~21:00). 근무 요일이 아닌 날은 쉬는 날이에요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic keys" role="img" aria-label="설명용 그림: 로그인할 때 켜기 스위치">
+          <div class="switch"><span class="knob"></span></div>
+          <p class="keycap">로그인할 때 켜기</p>
+        </div>
+        <div class="body"><h3>로그인할 때 켜기</h3><p>메뉴에서 켜면 맥을 켤 때 뭉게도 같이 나와요. 처음엔 꺼져 있어요. 켜면 macOS가 "로그인 항목에 추가됨" 알림을 한 번 보여 줘요(권한 요청이 아니에요).</p></div>
+      </article>
+    </div>
+
+    <p class="fine muted">일할 때 모드 · 출근 시각 · 로그인 칸의 그림은 설명용으로 그린 것이고, 나머지는 앱이 그린 장면이에요.</p>
+
+    <h3 class="group"><span>03</span>퇴근 눈사람</h3>
+    <div class="feats">
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/feat-move.png" style="object-position:28% 50%" alt="커서로 눈사람을 왼쪽으로 끌어 옮기는 장면" loading="lazy"></div>
+        <div class="body"><h3>눈사람 옮기기</h3><p>누른 채 좌우로 끌어요. 바닥 위, 그 화면 안에서만 움직이고, 다시 켜도 그 자리에 서요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/feat-card-menu.png" style="object-position:50% 100%" alt="눈사람 옆에 모자·목도리·표정 메뉴가 열린 장면" loading="lazy"></div>
+        <div class="body"><h3>퇴근 눈사람 꾸미기</h3><p>퇴근 뒤 눈사람을 짧게 누르면 모자·목도리·표정을 골라요. 내일도 그대로 기억해요.</p></div>
+      </article>
+      <article class="feat">
+        <div class="pic"><img class="px" src="assets/img/feat-card.png" style="object-fit:contain" alt="'오늘의 눈사람' 카드: 분홍 모자를 쓴 눈사람, 함께한 시간 4시간 30분" loading="lazy"></div>
+        <div class="body"><h3>오늘의 눈사람 카드</h3><p>눈사람을 누르거나 메뉴 › <b>카드 저장…</b>을 눌러요. 저장할 곳은 직접 골라요.</p></div>
+      </article>
+      <article class="feat note2">
+        <div class="body"><h3>눈사람은 두 가지예요</h3>
+          <p><b>놀이 눈사람</b>: 내가 굴려 만든 것. 던지고 부수고 꾸미며 놀아요. 합쳐서 8개까지, 다시 켜도 그 자리에 있어요.</p>
+          <p><b>퇴근 눈사람</b>: 하루에 하나, 켜 둔 시간만큼의 크기. 놀이 눈덩이를 크게 굴려도 크기는 안 바뀌고, 위에 올리면 퉁 튕겨 나와요. 카드와 친구에게 가는 건 퇴근 눈사람뿐이에요.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 친구 -->
+<section class="block" id="friends">
+  <div class="wrap">
+    <p class="eyebrow">FRIENDS · 쓰고 싶을 때만</p>
+    <h2>친구 눈사람</h2>
+    <p class="sub">친구가 퇴근하면 내 뭉게가 알려 주고, 야근 중인 친구에게는 뭉게 하트로 응원해요. 켜기 전까지는 인터넷을 전혀 쓰지 않아요.</p>
+    <div class="friends">
+      <div class="pic">
+        <img class="main px" src="assets/img/friends-menu.png" alt="메뉴 › 친구에서 '눈송이 · 야근 중 · 눈사람 2단계'를 고르고 뭉게 하트를 보내는 장면" loading="lazy">
+        <div class="bubble-row"><img class="px" src="assets/img/friends-bubble.png" alt="'눈송이 퇴근했대' 말풍선"><span>친구가 퇴근하면 이렇게 알려 줘요(닉네임은 예시)</span></div>
+      </div>
+      <div>
+        <ol class="howto">
+          <li>메뉴 › 친구 › <b>친구 초대…</b> — 닉네임을 정하면 초대 코드(예: <code>MOON-7K3P-QX9D-M2TA</code>)가 나와요. 복사해서 친구에게 보내요. 24시간 안에 한 번만 쓸 수 있어요.</li>
+          <li>친구는 메뉴 › 친구 › <b>코드 넣기…</b>에 코드를 넣어요. 서로 친구가 돼요.</li>
+          <li>메뉴 › 친구에서 상태와 눈사람 크기를 보고, 야근 중인 친구에게 하트를 보내요.</li>
+          <li>친구 이름 › <b>눈덩이 던지기</b>(또는 뭉게 오른쪽 클릭 › 눈덩이 던지기). 친구 화면의 뭉게(퇴근 뒤면 퇴근 눈사람)에 퍽 맞고 "○○ 눈덩이 던졌어!" 해요. 받으면 오른쪽 클릭 메뉴에 <b>되던지기</b>가 10분 동안 생겨요. 빗나가도 누가 던졌는지 말해 주고, 숨겨 둔 동안 온 눈덩이는 다시 나오면 날아와요(10개까지). <b>실시간이 아니라 최대 10분쯤 늦게</b> 날아가요. 같은 친구에게는 1분에 한 번, 쉬는 날엔 주고받지 않아요.</li>
+        </ol>
+        <div class="sendgrid">
+          <div class="box"><h4><span class="dot"></span>보내는 것 (이 세 가지만)</h4>
+            <ul><li>직접 정한 닉네임</li><li>상태 네 가지: 출근 · 일하는 중 · 퇴근 · 야근</li><li>퇴근 눈사람 크기(0~3단계, 퇴근할 때 정해진 크기)</li></ul><p class="fine">친구를 맺을 때는 초대 코드를, 하트·눈덩이를 보내거나 친구를 끊을 때는 그 친구가 누군지(친구 번호)를 함께 보내요.</p></div>
+          <div class="box no"><h4><span class="dot"></span>보내지 않는 것</h4>
+            <ul><li>정확한 시각, 위치</li><li>화면 내용, 창 이름</li><li>기기 이름, 맥 사용자 이름</li><li>낙서, 카드</li></ul></div>
+        </div>
+        <div class="fine">
+          <p>상태는 바뀔 때만 보내고, 친구 목록은 10분에 한 번 확인해요. 그래서 친구는 내가 <b>대략 언제 출근·퇴근했는지</b>(10분 안팎) 알 수 있어요. 알리고 싶지 않은 날은 앱을 끄거나 공유를 꺼 주세요.</p>
+          <p><b>공유 끄기 = 내 데이터 지우기.</b> 메뉴 › 친구 › 공유 끄기(내 데이터 지우기)…를 누르면 서버의 닉네임·상태·친구 관계·받은 응원이 한 번에 지워지고, 이 맥은 다시 인터넷을 쓰지 않아요. 30일 동안 쓰지 않은 데이터도 저절로 지워져요.</p>
+          <p>닉네임에는 욕설, 숫자 7개 이상(전화번호), 링크·@ 아이디 모양을 쓸 수 없어요.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 메뉴 전체 -->
+<section class="block" id="menu">
+  <div class="wrap">
+    <p class="eyebrow">MENU</p>
+    <h2>메뉴와 조작 한눈에</h2>
+    <p class="sub">메뉴는 화면 맨 위 오른쪽, 메뉴 막대의 뭉게 아이콘을 누르면 열려요. 메뉴 › <b>사용법</b>을 누르면 노는 법이 한 장으로 나와요.</p>
+    <div class="tables">
+      <table class="tbl">
+        <caption>메뉴 막대 › 뭉게 아이콘</caption>
+        <thead><tr><th scope="col">항목</th><th scope="col">하는 일</th></tr></thead>
+        <tbody>
+          <tr><td>퇴근까지 남은 시간</td><td>맨 위 줄. 퇴근 전에만 보여요</td></tr>
+          <tr><td>오늘 함께한 시간</td><td>오늘 앱을 켜 둔 시간</td></tr>
+          <tr><td>일할 때 모드</td><td>모두 창 뒤로 (<kbd>⌃⌥⌘W</kbd>와 같아요)</td></tr>
+          <tr><td>부장님 온다</td><td>숨기·다시 나오기 (<kbd>⌃⌥⌘B</kbd>와 같아요)</td></tr>
+          <tr><td>잠깐 멈추기</td><td>눈이 그치고 쌓인 눈이 천천히 녹아요</td></tr>
+          <tr><td>눈덩이 하나 줘</td><td>뭉게가 눈덩이를 하나 떨어뜨려요</td></tr>
+          <tr><td>눈사람 바로 세우기</td><td>두 칸 · 세 칸 · 아무거나. 꾸밈은 랜덤(놀이 눈사람 8개까지)</td></tr>
+          <tr><td>오늘의 한마디</td><td>시간대에 맞는 한마디와 오늘 함께한 시간</td></tr>
+          <tr><td>쌓인 눈 치우기</td><td>뭉게가 후~ 불어 날려요</td></tr>
+          <tr><td>놀이 눈사람 치우기</td><td>내가 만든 눈덩이·눈사람을 후~ (퇴근 눈사람은 그대로)</td></tr>
+          <tr><td>눈사람 꾸미기</td><td>퇴근 눈사람의 모자 · 목도리 · 표정</td></tr>
+          <tr><td>카드 저장…</td><td>오늘의 눈사람 카드. 저장할 곳은 직접 골라요</td></tr>
+          <tr><td>겨울 배경화면</td><td>픽셀 배경 10장 중 고르기 · 원래 배경화면으로(지금 데스크톱만)</td></tr>
+          <tr><td>눈 양</td><td>조금 · 보통 · 펑펑</td></tr>
+          <tr><td>퇴근 시각</td><td>16:00~21:00 (처음엔 18:00)</td></tr>
+          <tr><td>출근 시각</td><td>처음엔 09:00. 이 전과 뒤 10분은 뭉게가 졸아요</td></tr>
+          <tr><td>근무 요일</td><td>처음엔 월~금. 아닌 날은 쉬는 날</td></tr>
+          <tr><td>크기</td><td>작게 · 보통 · 크게 (뭉게·눈·눈사람·말풍선 함께)</td></tr>
+          <tr><td class="sub-item">말풍선 크기</td><td>작게 · 보통(처음) · 크게 · 말풍선 끄기(퇴근 인사·큰 카운트다운은 남음)</td></tr>
+          <tr><td>퇴근 카운트다운 말풍선</td><td>끄면 뭉게 위 말풍선이 안 떠요. 맨 위 줄은 그대로</td></tr>
+          <tr><td>퇴근 카운트다운 크게 보기</td><td>퇴근 1시간 반 전부터 "퇴근까지 89분", 크게, 늘</td></tr>
+          <tr><td>소리</td><td>처음엔 꺼짐. 켜면 놀이 눈사람 누를 때 '띵'</td></tr>
+          <tr><td class="sub-item">캐롤 틀기 · 캐롤 끄기</td><td>오르골 캐롤 3곡 중 하나 또는 모두 차례로, 반복</td></tr>
+          <tr><td>창 위에도 쌓기</td><td>창 윗면에 눈 쌓기. 창 위치만 읽어요. 끄면 그것도 안 읽어요</td></tr>
+          <tr><td>화면 공유·녹화에서 빼기</td><td>공유·녹화·스크린샷에서 빠져요. 처음엔 꺼짐. 일부 프로그램에선 안 들을 수 있어요</td></tr>
+          <tr><td>로그인할 때 켜기</td><td>맥을 켤 때 같이 켜기. 처음엔 꺼짐</td></tr>
+          <tr><td>친구</td><td>친구 목록(상태·눈사람 크기)과 아래 항목</td></tr>
+          <tr><td class="sub-item">친구 초대…</td><td>닉네임 정하고 초대 코드 받기</td></tr>
+          <tr><td class="sub-item">코드 넣기…</td><td>친구가 보낸 코드 넣기</td></tr>
+          <tr><td class="sub-item">친구 이름 › 하트 · 눈덩이 · 끊기</td><td>야근 친구 응원, 눈덩이 던지기(1분에 한 번, 최대 10분 늦게 도착), 친구 끊기(양쪽에서 사라져요)</td></tr>
+          <tr><td class="sub-item">공유 끄기(내 데이터 지우기)…</td><td>서버의 내 데이터 지우고 인터넷 끊기</td></tr>
+          <tr><td>사용법</td><td>노는 법 한 장</td></tr>
+          <tr><td>새 버전 보러 가기</td><td>브라우저로 Releases 페이지를 열어요</td></tr>
+          <tr><td>꼼디락 인스타</td><td>브라우저로 인스타 페이지를 열어요</td></tr>
+          <tr><td>끝내기</td><td>앱 끄기</td></tr>
+        </tbody>
+      </table>
+      <div>
+        <table class="tbl">
+          <caption>마우스 · 키보드</caption>
+          <thead><tr><th scope="col">하고 싶은 것</th><th scope="col">이렇게</th></tr></thead>
+          <tbody>
+            <tr><td>뭉게 만지기</td><td>누르기</td></tr>
+            <tr><td>뭉게 옮기기</td><td>누른 채 끌기</td></tr>
+            <tr><td>바로 쓰는 메뉴</td><td>뭉게 오른쪽 클릭(두 손가락 클릭, control-클릭)</td></tr>
+            <tr><td>쓰다듬기</td><td>누르지 않고 뭉게 위를 좌우로 문지르기</td></tr>
+            <tr><td>간지럼 · 삐짐 · 눈보라</td><td>빠르게 3번 · 5번 · 10번 누르기</td></tr>
+            <tr><td>오늘의 한마디</td><td>뭉게 두 번 누르기</td></tr>
+            <tr><td>눈덩이 만들기</td><td>뭉게를 0.5초 길게 누르기</td></tr>
+            <tr><td>눈덩이 키우기</td><td>누른 채 쌓인 눈 위로 굴리기</td></tr>
+            <tr><td>내 눈사람 만들기</td><td>눈덩이 위에 눈덩이 올리기(세 칸까지)</td></tr>
+            <tr><td>던지기·부수기</td><td>휙 끌다가 놓기 · 높이 들었다 놓기</td></tr>
+            <tr><td>내 눈사람 꾸미기·시키기</td><td>내 눈사람 누르기(또는 오른쪽 클릭)</td></tr>
+            <tr><td>눈 치우기</td><td>쌓인 눈 위로 지나가기(클릭 없이)</td></tr>
+            <tr><td>눈 위에 낙서</td><td><kbd>⌥</kbd> 누른 채 끌기</td></tr>
+            <tr><td>잠깐 숨기기</td><td><kbd>⌃⌥⌘B</kbd>, 한 번 더 누르면 돌아와요</td></tr>
+            <tr><td>일할 때 모드</td><td><kbd>⌃⌥⌘W</kbd>, 한 번 더 누르면 앞으로</td></tr>
+            <tr><td>남은 시간 보기</td><td>뭉게 위에 커서 올리기</td></tr>
+            <tr><td>퇴근 눈사람 꾸미기</td><td>퇴근 뒤 눈사람 짧게 누르기</td></tr>
+            <tr><td>퇴근 눈사람 옮기기</td><td>누른 채 좌우로 끌기</td></tr>
+            <tr><td>놀러 온 친구와 눈싸움</td><td>친구 눈사람에게 눈덩이 던지기</td></tr>
+          </tbody>
+        </table>
+        <figure class="howto-shot">
+          <img class="px" src="assets/img/v12-howto.png" alt="앱 안의 '퇴근 눈사람 노는 법' 안내 한 장" loading="lazy">
+          <figcaption class="fine muted">메뉴 › 사용법에서 보이는 안내예요.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="callout" style="border-left-color:var(--sky)">
+      <div class="ic" style="background:var(--lsky)" aria-hidden="true">0</div>
+      <div>
+        <h3>권한 0개</h3>
+        <p>손쉬운 사용, 화면 기록, 입력 모니터링, 알림 권한을 하나도 요청하지 않아요. 마우스는 지금 위치만 읽고, 키보드는 option 키가 눌렸는지와 단축키 두 개(<kbd>⌃⌥⌘B</kbd>, <kbd>⌃⌥⌘W</kbd>)만 알아요. 화면 내용과 창 제목은 읽지 않아요.</p>
+        <p><b>창 위에 눈을 쌓으려고 창 위치(테두리 상자)만 읽어요.</b> 창 이름·앱 이름·내용은 읽지 않고, 권한 창도 뜨지 않아요. 메뉴 › 창 위에도 쌓기를 끄면 그것도 안 읽어요.</p>
+        <p>겨울 배경화면을 고르면 그림 파일을 이 맥(앱의 Application Support 폴더)에 그려 두고 배경으로 지정해요. 되돌리려고 우리 배경으로 바꾸기 직전의 배경 파일 위치만 기억해요. macOS는 지금 보고 있는 데스크톱(Space)만 바꿔요. 움직이는 배경(Aerial 등)을 쓰던 경우 되돌리면 정지 그림이 될 수 있어서, 그때는 시스템 설정 › 배경화면에서 다시 골라 주세요.</p>
+        <p>이 맥에 남는 것(앱 설정): 퇴근·출근 시각, 근무 요일, 크기, 말풍선 크기, 소리 켜고 끄기, 눈 양, 눈사람 꾸미기와 자리, 놀이 눈덩이·눈사람의 자리와 모양, 말풍선·일할 때 모드·창 위에도 쌓기 켜고 끄기, 오늘 켜 둔 시간과 오늘의 퇴근 눈사람 크기. 친구 기능을 켰다면 닉네임과 익명 열쇠(토큰)도요.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 막혔을 때 -->
+<section class="block faq" id="help">
+  <div class="wrap">
+    <p class="eyebrow">HELP</p>
+    <h2>막혔을 때</h2>
+    <p class="sub">발표나 화면 공유 전에는 <kbd>⌃⌥⌘B</kbd>로 숨겨 주세요. 뭉게와 눈은 전체 화면 앱 위에도 떠 있어요.</p>
+    <details><summary>"그래도 열기"를 했는데도 경고가 계속 떠요</summary><div class="a">
+      <p>앱을 응용 프로그램 폴더로 옮긴 뒤에 다시 해 보세요. 그래도 안 되면 터미널에서 아래 한 줄을 실행해요. 이 앱을 믿을 수 있을 때만 하세요.</p>
+      <div class="code"><code id="xattr2">xattr -dr com.apple.quarantine /Applications/MoonggeSnowman.app</code><button class="copy" type="button" data-copy="xattr2">복사</button></div>
+    </div></details>
+    <details><summary>"손상되었기 때문에 열 수 없습니다"가 떠요</summary><div class="a">
+      <p>앱이 망가진 게 아니라, 인터넷에서 받은 서명 없는 앱이라 맥이 막은 거예요. 바로 위의 <code>xattr</code> 한 줄로 풀 수 있어요(믿을 수 있을 때만). 불안하면 <a href="#make">직접 만들어 설치하기</a>를 써 주세요.</p>
+    </div></details>
+    <details><summary>눈이 안 보여요</summary><div class="a">
+      <p>메뉴 막대의 뭉게 아이콘이 흐리면 멈췄거나 숨긴 상태예요. "다시 켜기"나 "다시 나오기"(<kbd>⌃⌥⌘B</kbd>)를 눌러 주세요.</p>
+      <p>눈이 바닥까지 오는 데 20초쯤 걸려요. 바탕화면이 아주 하얀색이면 눈이 잘 안 보일 수 있어요. 일할 때 모드(<kbd>⌃⌥⌘W</kbd>)가 켜져 있으면 창 뒤에 있어서 안 보일 수 있어요.</p>
+    </div></details>
+    <details><summary>말풍선이 너무 커요 / 거슬려요</summary><div class="a">
+      <p>메뉴 › 크기 › <b>말풍선 크기</b>에서 작게를 고르거나, <b>말풍선 끄기</b>로 한 번에 꺼요(퇴근 인사와 큰 카운트다운은 남아요). 카운트다운 말풍선만 끄려면 메뉴 › 퇴근 카운트다운 말풍선(쉬는 날 말풍선도 같이 꺼져요).</p>
+    </div></details>
+    <details><summary>소리가 안 나요 / 갑자기 소리가 날까 걱정돼요</summary><div class="a">
+      <p>소리는 처음엔 꺼져 있고, 메뉴 › 소리 › 소리 켜기를 눌러야 나요. 처음 켤 때 한 번 안내가 떠요. 캐롤은 직접 고를 때만 나오고, <kbd>⌃⌥⌘B</kbd>로 숨기면 멈춰요.</p>
+    </div></details>
+    <details><summary>친구 눈덩이가 안 와요</summary><div class="a">
+      <p>실시간이 아니라 친구 목록을 10분마다 확인할 때 받아서, 최대 10분쯤 걸려요. 쉬는 날이나 친구 기능을 껐을 때는 주고받지 않아요.</p>
+    </div></details>
+    <details><summary>창 위의 눈이 한꺼번에 떨어져요</summary><div class="a"><p>다른 데스크톱으로 옮기거나, Mission Control을 열거나, 창을 최소화하면 그 창이 화면에서 사라진 것으로 보고 눈이 떨어져요. 창을 좌우로 흔들거나 닫아도 떨어져요. 싫으면 메뉴 › 창 위에도 쌓기를 꺼 주세요.</p></div></details>
+    <details><summary>단축키가 안 먹어요</summary><div class="a"><p>다른 앱이 <kbd>⌃⌥⌘B</kbd>나 <kbd>⌃⌥⌘W</kbd>를 먼저 쓰고 있을 수 있어요(그러면 메뉴에 단축키 표시가 없어요). 메뉴 › 부장님 온다 / 일할 때 모드를 눌러도 같아요.</p></div></details>
+    <details><summary>눈덩이가 안 커져요</summary><div class="a"><p>눈이 쌓인 곳 위로 굴려야 커져요. 눈이 없으면 안 커지고, 잠깐 멈추기를 하면 쌓인 눈이 녹아요. 놀이 눈덩이·눈사람은 합쳐서 8개까지예요.</p></div></details>
+    <details><summary>낙서가 안 돼요</summary><div class="a"><p>option 키를 먼저 누르고, 그다음 눈 위에서 끌어 주세요. 눈이 쌓인 곳에만 써져요.</p></div></details>
+    <details><summary>메뉴 막대 아이콘이 안 보여요</summary><div class="a"><p>메뉴 막대에 아이콘이 많으면 노치 뒤로 숨을 수 있어요. 다른 아이콘을 몇 개 줄여 보세요.</p></div></details>
+    <details><summary>모니터가 여러 개예요</summary><div class="a">
+      <p>모니터마다 뭉게가 하나씩 눈을 내려요. 눈사람은 메뉴 막대가 있는 주 모니터에 서요. 모니터를 꽂거나 빼면 알아서 다시 맞춰요.</p>
+      <p>독이 왼쪽·오른쪽에 있으면 눈은 화면 맨 아래에 쌓이고, 눈사람과 눈덩이는 독 옆까지만 가요.</p>
+    </div></details>
+    <details><summary>눈사람이 안 서요</summary><div class="a"><p>메뉴의 퇴근 시각과 근무 요일을 확인해 주세요. 쉬는 날에는 퇴근 눈사람이 없어요. 숨겨 둔 동안에는 서지 않고, 다시 나오면 서요.</p></div></details>
+    <details><summary>카운트다운 말풍선이 거슬려요</summary><div class="a"><p>메뉴 › 퇴근 카운트다운 말풍선(또는 크게 보기)을 눌러 끄세요. 메뉴 맨 위 줄의 남은 시간은 그대로 보여요.</p></div></details>
+    <details><summary>친구 칸이 "잠깐 쉬는 중"이에요</summary><div class="a"><p>서버가 바쁘거나 회사망에서 막혔을 수 있어요. 앱은 그대로 쓰면 되고, 친구 칸은 조금 뒤에 저절로 다시 확인해요.</p></div></details>
+  </div>
+</section>
+
+<!-- 지우기 -->
+<section class="block" id="remove">
+  <div class="wrap">
+    <p class="eyebrow">UNINSTALL</p>
+    <h2>지우는 법</h2>
+    <ol class="remove">
+      <li>친구 기능을 썼다면 먼저 메뉴 › 친구 › <b>공유 끄기(내 데이터 지우기)</b>를 눌러요. 겨울 배경화면을 썼다면 <b>원래 배경화면으로</b>, 로그인할 때 켜기를 켰다면 그것도 꺼 주세요.</li>
+      <li>메뉴 막대의 뭉게 아이콘 › <b>끝내기</b></li>
+      <li>응용 프로그램 폴더에서 <code>MoonggeSnowman.app</code>을 휴지통으로 옮겨요. 직접 만들어 설치했다면 <code>~/Applications</code>에 있어요.</li>
+      <li>이 맥에 남은 설정까지 지우려면 터미널에서 (두 번째 줄은 겨울 배경화면 그림을 지워요):
+        <div class="code multi"><code id="defaults">defaults delete io.github.ggomdirak.moonggesnowman
+rm -rf ~/Library/Application\ Support/io.github.ggomdirak.moonggesnowman</code><button class="copy" type="button" data-copy="defaults">복사</button></div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+</main>
+
+<!-- 만든 곳 -->
+<footer class="foot">
+  <div class="wrap">
+    <div class="row">
+      <div class="maker">
+        <svg class="mg" aria-hidden="true"><use href="#moongge"/></svg>
+        <div>
+          <span class="say">오늘도 수고했어</span>
+          <strong>꼼디락</strong>
+          <span>AI로 만드는 놀거리</span>
+        </div>
+      </div>
+      <div class="links">
+        <a href="https://instagram.com/ggomdirak">인스타그램 @ggomdirak</a>
+        <a href="https://threads.com/@ggomdirak">스레드</a>
+        <a href="https://github.com/ggomdirak/moongge-snowman">GitHub</a>
+      </div>
+    </div>
+    <div class="legal">
+      <p>이 페이지의 앱 화면은 모두 앱이 직접 그린 데모 장면이에요(설명용으로 그린 칸은 따로 적었어요). 이 페이지에는 추적 코드와 외부 글꼴·스크립트가 없어요.</p>
+      <p>코드는 MIT 라이선스예요(소스는 Releases의 소스 zip). 뭉게 캐릭터(그림과 이름)는 꼼디락의 것이라 MIT에 포함되지 않아요.</p>
+      <p>글꼴: Pretendard v1.3.9 (SIL Open Font License 1.1, <a href="assets/fonts/LICENSE.txt">라이선스</a>)</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+// 복사 버튼만. 밖으로 보내는 것 없음.
+document.querySelectorAll(".copy").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var t = document.getElementById(b.dataset.copy).textContent;
+    var done = function () { b.textContent = "복사됨"; setTimeout(function () { b.textContent = "복사"; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () {});
+  });
+});
+</script>
+</body>
+</html>
