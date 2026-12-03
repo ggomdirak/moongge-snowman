@@ -40,7 +40,9 @@ enum WallpaperApply {
         for s in NSScreen.screens {
             let pw = Int((s.frame.width * s.backingScaleFactor).rounded())
             let ph = Int((s.frame.height * s.backingScaleFactor).rounded())
-            let url = dir.appendingPathComponent("\(w.rawValue)-\(pw)x\(ph).png")
+            // "-r2": drawn again opaque (v1.1.0 files of two pictures had holes
+            // that showed black), so an old cached file is never reused
+            let url = dir.appendingPathComponent("\(w.rawValue)-r2-\(pw)x\(ph).png")
             if !FileManager.default.fileExists(atPath: url.path) {
                 guard let img = w.render(pixelWidth: pw, pixelHeight: ph), Offscreen.writePNG(img, to: url) else { ok = false; continue }
             }

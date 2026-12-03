@@ -10,7 +10,7 @@
 
 ## 설치
 
-1. [Releases](https://github.com/ggomdirak/moongge-snowman/releases)에서 `MoonggeSnowman-v1.1.0.dmg`를 받아요. 휴대폰이 아니라 맥에서 받아 주세요.
+1. [Releases](https://github.com/ggomdirak/moongge-snowman/releases)에서 `MoonggeSnowman-v1.1.1.dmg`를 받아요. 휴대폰이 아니라 맥에서 받아 주세요.
 2. 받은 dmg를 더블클릭해서 열어요.
 3. 창 안의 뭉게 앱을 옆의 **응용 프로그램** 폴더로 끌어다 놓아요.
 4. **처음 열 때만** "그래도 열기"를 해 주세요.

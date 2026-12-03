@@ -56,7 +56,7 @@
       <p class="lead">화면 한구석에서 뭉게가 하루 종일 눈을 내려요. 낮에는 쌓인 눈을 굴려 내 눈사람을 만들고 놀고, 퇴근 시각엔 켜 둔 시간만큼 자란 눈덩이가 굴러 오늘의 퇴근 눈사람이 돼요.</p>
       <p class="gets"><b>권한 0개</b> · <b>무료</b> · <b>macOS 13+</b> (Apple Silicon · Intel)</p>
       <div class="cta">
-        <a class="btn btn-main" href="https://github.com/ggomdirak/moongge-snowman/releases/latest">맥에서 받기 <small>v1.1.0 · dmg</small></a>
+        <a class="btn btn-main" href="https://github.com/ggomdirak/moongge-snowman/releases/latest">맥에서 받기 <small>v1.1.1 · dmg</small></a>
         <a class="btn btn-line" href="#install">설치 방법</a>
       </div>
       <p class="note">휴대폰이 아니라 맥에서 받아 주세요. 회사 맥에는 설치하지 않는 걸 권해요.</p>
@@ -89,8 +89,8 @@
     <ol class="steps">
       <li class="step">
         <h3>받기</h3>
-        <p><a href="https://github.com/ggomdirak/moongge-snowman/releases/latest">Releases</a>에서 <code>MoonggeSnowman-v1.1.0.dmg</code>를 받아요. 맥에서 받아 주세요.</p>
-        <details class="why"><summary>파일 확인값(SHA-256)</summary><p style="margin-top:6px">Releases 페이지에 dmg와 함께 올린 <code>.sha256</code> 파일과 비교해요. 터미널: <code>shasum -a 256 ~/Downloads/MoonggeSnowman-v1.1.0.dmg</code></p></details>
+        <p><a href="https://github.com/ggomdirak/moongge-snowman/releases/latest">Releases</a>에서 <code>MoonggeSnowman-v1.1.1.dmg</code>를 받아요. 맥에서 받아 주세요.</p>
+        <details class="why"><summary>파일 확인값(SHA-256)</summary><p style="margin-top:6px">Releases 페이지에 dmg와 함께 올린 <code>.sha256</code> 파일과 비교해요. 터미널: <code>shasum -a 256 ~/Downloads/MoonggeSnowman-v1.1.1.dmg</code></p></details>
       </li>
       <li class="step">
         <h3>끌어 놓기</h3>
@@ -136,7 +136,7 @@
           <li><b>macOS 13 이상</b> · Apple Silicon과 Intel 모두</li>
           <li><b>명령어 개발자 도구</b>(Command Line Tools). Xcode는 필요 없어요. 없으면 설치 도중 안내가 나와요. 미리 하려면 <code>xcode-select --install</code></li>
           <li><b>Claude Code</b>(데스크톱 앱의 Code 탭이나 터미널) 또는 <b>Codex</b>. 터미널을 쓸 줄 알면 없어도 돼요</li>
-          <li><a href="https://github.com/ggomdirak/moongge-snowman/releases/latest">Releases</a>의 <code>MoonggeSnowman-source-v1.1.0.zip</code>. 다운로드 폴더에 그대로 두세요</li>
+          <li><a href="https://github.com/ggomdirak/moongge-snowman/releases/latest">Releases</a>의 <code>MoonggeSnowman-source-v1.1.1.zip</code>. 다운로드 폴더에 그대로 두세요</li>
         </ul>
         <h3 style="margin-top:22px">install.sh가 하는 일</h3>
         <ol class="howto small">
@@ -150,22 +150,22 @@
       <div class="ask">
         <h3>AI에게 이렇게 부탁해요</h3>
         <p class="muted" style="margin:0 0 4px;font-size:14.5px">Claude Code나 Codex를 열고 그대로 붙여 넣어요.</p>
-        <div class="code multi"><code id="prompt">다운로드 폴더에 있는 MoonggeSnowman-source-v1.1.0.zip으로 "퇴근 눈사람" 앱을 내 맥에 설치해 줘.
+        <div class="code multi"><code id="prompt">다운로드 폴더에 있는 MoonggeSnowman-source-v1.1.1.zip으로 "퇴근 눈사람" 앱을 내 맥에 설치해 줘.
 1. zip을 풀어 줘. 이미 풀린 폴더가 있으면 그걸 써.
 2. 실행하기 전에 install.sh를 읽고, 무엇을 하는지 두세 줄로 먼저 알려 줘.
 3. install.sh를 실행해 줘. swiftc가 없다고 나오면 내가 "명령어 개발자 도구" 설치 창에서 설치를 끝낼 때까지 기다렸다가 다시 실행해 줘.
 4. sudo는 쓰지 말고, 인터넷에서 다른 것을 받지 말고, 이 폴더와 ~/Applications 밖은 바꾸지 마.
 5. 오류가 나면 원인을 짧게 알려 주고 고칠 수 있으면 고쳐서 끝까지 해 줘.
 6. 끝나면 메뉴 막대에 뭉게 아이콘이 생겼는지 확인하고, 노는 법을 세 줄로 알려 줘.</code><button class="copy" type="button" data-copy="prompt">복사</button></div>
-        <p class="fine">파일 이름의 버전이 다르면 프롬프트의 <code>1.1.0</code>을 받은 숫자로 바꿔 주세요.</p>
+        <p class="fine">파일 이름의 버전이 다르면 프롬프트의 <code>1.1.1</code>을 받은 숫자로 바꿔 주세요.</p>
         <div class="tools2">
           <div><span class="lab">Claude Code</span>명령을 실행하기 전에 물어보면, 내용을 읽고 허락해 주세요.</div>
           <div><span class="lab">Codex</span>작업 폴더를 다운로드 폴더로 열고, 명령 실행 전에 승인받는 설정으로 써 주세요.</div>
         </div>
         <h3 style="margin-top:22px">직접 하기 (터미널)</h3>
         <div class="code multi"><code id="manual">cd ~/Downloads
-unzip MoonggeSnowman-source-v1.1.0.zip
-cd MoonggeSnowman-source-v1.1.0
+unzip MoonggeSnowman-source-v1.1.1.zip
+cd MoonggeSnowman-source-v1.1.1
 ./install.sh</code><button class="copy" type="button" data-copy="manual">복사</button></div>
       </div>
     </div>

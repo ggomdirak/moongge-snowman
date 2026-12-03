@@ -17,6 +17,21 @@ enum Bitmap {
         ctx?.interpolationQuality = .none
         return ctx
     }
+
+    /// Like `context`, but with no alpha channel: every pixel is opaque
+    /// (for desktop pictures, where a transparent pixel shows as black).
+    static func opaqueContext(width: Int, height: Int) -> CGContext? {
+        let ctx = CGContext(
+            data: nil, width: max(1, width), height: max(1, height),
+            bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        )
+        ctx?.setAllowsAntialiasing(false)
+        ctx?.setShouldAntialias(false)
+        ctx?.interpolationQuality = .none
+        return ctx
+    }
 }
 
 /// How the snowman is dressed. Raw values are what we store in settings.

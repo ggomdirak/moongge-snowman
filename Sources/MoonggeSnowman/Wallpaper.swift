@@ -61,6 +61,21 @@ enum WinterWallpaper: String, CaseIterable {
         guard pixelWidth > 0, pixelHeight > 0 else { return nil }
         let s = max(1, Int((Double(pixelHeight) / WPLayout.artHeight).rounded()))
         let aw = (pixelWidth + s - 1) / s, ah = (pixelHeight + s - 1) / s
+        guard let img = renderArt(aw: aw, ah: ah), let out = Bitmap.opaqueContext(width: pixelWidth, height: pixelHeight) else { return nil }
+        out.interpolationQuality = .none
+        // Safety net: the picture goes on an opaque ground, and the result has
+        // no alpha at all, so a hole in the art can never show as black on
+        // the desktop (macOS shows transparent pixels as black).
+        out.setFillColor(wcol(groundColor))
+        out.fill(CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
+        // y-up: anchored at the bottom-left, any extra pixel is cut off the calm top/right
+        out.draw(img, in: CGRect(x: 0, y: 0, width: aw * s, height: ah * s))
+        return out.makeImage()
+    }
+
+    /// The art canvas itself (aw x ah art px, with alpha). Every pixel of it
+    /// should be painted; WallpaperDev.check counts any that are not.
+    func renderArt(aw: Int, ah: Int) -> CGImage? {
         guard let ctx = Bitmap.context(width: aw, height: ah) else { return nil }
         var art = WPArt(p: Painter(ctx: ctx), aw: aw, ah: ah, rng: WPRandom(seed: seed))
         switch self {
@@ -75,19 +90,35 @@ enum WinterWallpaper: String, CaseIterable {
         case .skiLift: art.skiLift()
         case .cocoaWindow: art.cocoaWindow()
         }
-        guard let img = ctx.makeImage(), let out = Bitmap.context(width: pixelWidth, height: pixelHeight) else { return nil }
-        out.interpolationQuality = .none
-        // y-up: anchored at the bottom-left, any extra pixel is cut off the calm top/right
-        out.draw(img, in: CGRect(x: 0, y: 0, width: aw * s, height: ah * s))
-        return out.makeImage()
+        return ctx.makeImage()
+    }
+
+    /// What shows through if the art ever misses a pixel: a calm color of
+    /// that picture (light for the day ones, navy for the night ones).
+    var groundColor: UInt32 {
+        switch self {
+        case .nightTown, .foodCart, .skiLift: WPC.navy
+        default: WPC.lightSky
+        }
     }
 }
 
 enum WallpaperDev {
-    /// Developer option: "--render-wallpaper <id|all> --out <folder>" writes
-    /// wallpaper-<id>-2880x1800.png and wallpaper-<id>-1920x1080.png and
-    /// returns an exit code. Without the option: nil.
+    /// Developer options:
+    /// "--render-wallpaper <id|all> --out <folder>" writes
+    /// wallpaper-<id>-2880x1800.png and wallpaper-<id>-1920x1080.png, reads
+    /// each file back and fails if any pixel is not fully opaque.
+    /// "--wallpaper-check [--out <folder>]" does the same for all ten (into
+    /// a temporary folder if no --out), and also checks the art canvas of
+    /// every picture at many screen shapes for pixels left unpainted.
+    /// Returns an exit code. Without the options: nil.
     static func run(_ args: [String]) -> Int32? {
+        if args.contains("--wallpaper-check") {
+            let o = args.firstIndex(of: "--out")
+            let dir = o.flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1], isDirectory: true) : nil }
+                ?? FileManager.default.temporaryDirectory.appendingPathComponent("wallpaper-check-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            return check(dir: dir)
+        }
         guard let i = args.firstIndex(of: "--render-wallpaper") else { return nil }
         let usage = "usage: --render-wallpaper <\(WinterWallpaper.allCases.map(\.rawValue).joined(separator: "|"))|all> --out <folder>"
         guard i + 1 < args.count, let o = args.firstIndex(of: "--out"), o + 1 < args.count else {
@@ -100,18 +131,103 @@ enum WallpaperDev {
         else if let w = WinterWallpaper(rawValue: id) { picks = [w] }
         else { print(usage); return 2 }
         let dir = URL(fileURLWithPath: args[o + 1], isDirectory: true)
+        return renderAll(picks, to: dir) == 0 ? 0 : 1
+    }
+
+    static let shotSizes = [(2880, 1800), (1920, 1080)]
+
+    /// Writes the pictures and reads each back. Returns how many files had
+    /// a pixel that is not fully opaque (or could not be written / read).
+    @discardableResult
+    static func renderAll(_ picks: [WinterWallpaper], to dir: URL) -> Int {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var bad = 0
         for w in picks {
-            for (pw, ph) in [(2880, 1800), (1920, 1080)] {
+            for (pw, ph) in shotSizes {
                 let t0 = Date()
-                guard let img = w.render(pixelWidth: pw, pixelHeight: ph) else { return 1 }
-                let ms = Int(Date().timeIntervalSince(t0) * 1000)
                 let url = dir.appendingPathComponent("wallpaper-\(w.rawValue)-\(pw)x\(ph).png")
-                guard savePNG(img, to: url) else { return 1 }
-                print("\(url.lastPathComponent)  \(ms) ms")
+                guard let img = w.render(pixelWidth: pw, pixelHeight: ph), savePNG(img, to: url) else {
+                    print("BAD  \(url.lastPathComponent)  could not render or write")
+                    bad += 1
+                    continue
+                }
+                let ms = Int(Date().timeIntervalSince(t0) * 1000)
+                guard let back = readPNG(url), back.width == pw, back.height == ph else {
+                    print("BAD  \(url.lastPathComponent)  could not read back")
+                    bad += 1
+                    continue
+                }
+                let a = alphaCount(back)
+                let ok = a.clear == 0 && a.partial == 0
+                if !ok { bad += 1 }
+                print((ok ? "ok   " : "BAD  ") + "\(url.lastPathComponent)  \(ms) ms  alpha 0: \(a.clear)  alpha 1-254: \(a.partial)")
             }
         }
-        return 0
+        return bad
+    }
+
+    /// Screen shapes people have (pixel sizes), including odd ones, so the
+    /// layout by fractions is tried at many canvas sizes.
+    static let checkSizes = [(1440, 900), (1920, 1080), (2560, 1440), (2560, 1600), (2880, 1800), (3024, 1964),
+                             (3456, 2234), (3840, 2160), (5120, 2880), (6016, 3384), (3440, 1440), (1080, 1920),
+                             (1366, 768), (1280, 800), (2048, 1536)]
+
+    static func check(dir: URL) -> Int32 {
+        var bad = 0
+        // 1. the art itself: every art pixel painted (the real cause of holes)
+        for w in WinterWallpaper.allCases {
+            var worst = 0, at = ""
+            for (pw, ph) in checkSizes {
+                let s = max(1, Int((Double(ph) / WPLayout.artHeight).rounded()))
+                guard let art = w.renderArt(aw: (pw + s - 1) / s, ah: (ph + s - 1) / s) else { worst = -1; at = "\(pw)x\(ph)"; break }
+                let c = alphaCount(art).clear
+                if c > worst { worst = c; at = "\(pw)x\(ph)" }
+            }
+            let ok = worst == 0
+            if !ok { bad += 1 }
+            print((ok ? "ok   " : "BAD  ") + "art \(w.rawValue): unpainted art px \(worst < 0 ? "render failed" : String(worst))\(ok ? " (\(checkSizes.count) sizes)" : " at \(at)")")
+        }
+        // 2. the files, as --render-wallpaper all writes them
+        bad += renderAll(WinterWallpaper.allCases, to: dir)
+        // 3. what the desktop gets: the same render at the sizes above
+        for w in WinterWallpaper.allCases {
+            var off = 0
+            for (pw, ph) in checkSizes {
+                guard let img = w.render(pixelWidth: pw, pixelHeight: ph), img.width == pw, img.height == ph else { off += 1; continue }
+                let a = alphaCount(img)
+                if a.clear + a.partial > 0 { off += 1 }
+            }
+            if off > 0 { bad += 1 }
+            print((off == 0 ? "ok   " : "BAD  ") + "desktop \(w.rawValue): opaque at all \(checkSizes.count) sizes" + (off == 0 ? "" : " (\(off) not)"))
+        }
+        print(bad == 0 ? "wallpaper check: all ok (files in \(dir.path))" : "wallpaper check: \(bad) BAD")
+        return bad == 0 ? 0 : 1
+    }
+
+    /// Pixels with alpha 0, and with alpha between 1 and 254.
+    static func alphaCount(_ image: CGImage) -> (clear: Int, partial: Int) {
+        let w = image.width, h = image.height
+        var buf = [UInt8](repeating: 0, count: w * h * 4)
+        let ok: Bool = buf.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.setBlendMode(.copy)
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard ok else { return (w * h, 0) }
+        var clear = 0, partial = 0
+        for k in stride(from: 3, to: buf.count, by: 4) {
+            let a = buf[k]
+            if a == 0 { clear += 1 } else if a < 255 { partial += 1 }
+        }
+        return (clear, partial)
+    }
+
+    private static func readPNG(_ url: URL) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, 0, nil)
     }
 
     private static func savePNG(_ image: CGImage, to url: URL) -> Bool {
@@ -315,7 +431,11 @@ struct WPArt {
 
     mutating func dayVillage() {
         let horizon = fy(0.30)
-        sky(from: horizon - 4, stops: [(0, WPC.mix(WPC.cream, WPC.lightSky, 0.35)), (0.35, WPC.lightSky),
+        let skyLow = WPC.mix(WPC.cream, WPC.lightSky, 0.35)
+        // below the sky: the same pale color, so where the far hills dip
+        // under the horizon you see sky, not a hole
+        p.rect(0, 0, aw, horizon - 4, wcol(skyLow))
+        sky(from: horizon - 4, stops: [(0, skyLow), (0.35, WPC.lightSky),
                                        (1, WPC.mix(WPC.lightSky, WPC.sky, 0.7))])
         // a pale low sun, half behind the far hills, on the right
         let sx = fx(0.80), sy = fy(0.34)
@@ -385,7 +505,10 @@ struct WPArt {
 
     mutating func nightTown() {
         let navy = WPC.navy
-        sky(from: fy(0.25), stops: [(0, WPC.mix(navy, WPC.sky, 0.38)), (0.5, WPC.mix(navy, WPC.sky, 0.14)), (1, navy)],
+        let skyLow = WPC.mix(navy, WPC.sky, 0.38)
+        // below the sky: the same color, so gaps between the low roofs show sky
+        p.rect(0, 0, aw, fy(0.25), wcol(skyLow))
+        sky(from: fy(0.25), stops: [(0, skyLow), (0.5, WPC.mix(navy, WPC.sky, 0.14)), (1, navy)],
             bands: 14)
         // moon, right side, below the calm top
         let mx = fx(0.84), my = fy(0.64)
@@ -395,10 +518,12 @@ struct WPArt {
         // back row: flat roofed silhouettes with a few dim windows
         let back = WPC.mix(navy, WPC.sky, 0.22)
         var x = -rng.int(0, 6)
-        let baseY = fy(0.12)
+        let baseY = fy(0.12), groundTop = fy(0.10)
         while x < aw {
             let w = rng.int(14, 26), h = rng.int(fy(0.10), fy(0.18))
-            p.rect(x, baseY, w, h, wcol(back))
+            // walls reach down to the ground snow (they used to stop at baseY
+            // and leave an empty strip between ground and roofs)
+            p.rect(x, groundTop, w, baseY + h - groundTop, wcol(back))
             p.rect(x, baseY + h, w, 2, wcol(WPC.mix(back, WPC.snow, 0.3)))   // snow on the flat roof
             for wy in stride(from: baseY + 6, to: baseY + h - 4, by: 7) {
                 for wx in stride(from: x + 3, to: x + w - 3, by: 6) where rng.unit() < 0.22 {
@@ -408,7 +533,6 @@ struct WPArt {
             x += w - rng.int(0, 2)
         }
         // ground snow (night blue)
-        let groundTop = fy(0.10)
         p.rect(0, 0, aw, groundTop, wcol(WPC.mix(WPC.sky, navy, 0.30)))
         p.rect(0, groundTop - 1, aw, 1, wcol(WPC.mix(WPC.lightSky, navy, 0.15)))
         // front row houses with warm windows
